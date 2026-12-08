@@ -2,23 +2,24 @@
 	"name": "Whispering Path",
 	"region": "Memory Forest",
 	"music": "forest",
+	"ambience": "forest_night",
 	"outdoor": true,
 	"tint": "#dfe8ff",
 	"weather": "fireflies",
 	"tiles": [
 		"#####################,,#################",
 		"####################.,,.################",
-		"###########\"\"......,,,,......###########",
-		"#########\"\"........,..,........\"\"#######",
-		"####.......::.....,,..,,...........#####",
-		"###.........:....,,....,,.............##",
-		"##.........,,,,,,,......,,,,,,,,,,,,,,,,",
+		"###########\"\"........,,........#########",
+		"#########\"\"..........,,..........\"\"#####",
+		"####.......::........,,.............####",
+		"###.........:........,,...............##",
+		"##.........,,,,,,,,,,,,,,,,,,,,,,,,,,,,,",
 		"##........,,.....................\"\"...,,",
 		"##.......,,....~~~~.......:::.........##",
 		"###..t...,,...~~~~~~......:::.....\"\"..##",
 		",,,,,,,,,,,...~~~~~~~...........##....##",
 		"###......,,....~~~~~...........####...##",
-		"###..\"\"...,,.......=.............##...##",
+		"###..\"\"...,,.......~.............##...##",
 		"####.......,,,,,,,,=,,,,,,......\"\"....##",
 		"#####..............~...,,.............##",
 		"######...\"\"........~....,,....:::....###",
@@ -80,10 +81,7 @@
 			"to": "archivist_grove",
 			"spawn": "from_forest",
 			"if": "flag:has_lantern",
-			"blocked": [
-				"The path north is pitch black. The trees lean in, whispering.",
-				"You'll need a light that doesn't flicker. Maybe someone in Lanternrest has one."
-			]
+			"blocked": "forest_north_dark"
 		},
 		{
 			"rect": [
@@ -94,6 +92,18 @@
 			],
 			"to": "hidden_hollow",
 			"spawn": "start"
+		}
+	],
+	"scenes": [
+		{
+			"id": "path_first",
+			"if": "party:echo,!flag:scene.path_first",
+			"dialogue": "banter/path_first"
+		},
+		{
+			"id": "path_after_kill",
+			"if": "party:echo,stat:killed>=1,!flag:scene.path_after_kill",
+			"dialogue": "banter/path_after_kill"
 		}
 	],
 	"entities": [
@@ -115,7 +125,7 @@
 			"solved_flag": "puzzle.forest_stones",
 			"solved_text": [
 				"The three stones sing a single note together.",
-				"To the west, the brambles unravel like old string."
+				"To the west, the brambles loosen, like a held breath let go."
 			]
 		},
 		{
@@ -144,7 +154,7 @@
 			"x": 2,
 			"y": 10,
 			"unless": "flag:puzzle.forest_stones",
-			"text": "Thick brambles, woven tight. Something about them feels deliberate, like a lock."
+			"dialogue": "looks_forest/brambles"
 		},
 		{
 			"type": "npc",
@@ -157,6 +167,15 @@
 			"if": "!flag:pip_home"
 		},
 		{
+			"type": "inspect",
+			"id": "pip_spot",
+			"solid": false,
+			"x": 31,
+			"y": 15,
+			"dialogue": "looks_forest/pip_spot",
+			"if": "flag:pip_home"
+		},
+		{
 			"type": "item",
 			"id": "gear",
 			"item": "brass_gear",
@@ -167,6 +186,53 @@
 			"do": {
 				"quest_advance": "lost_gear"
 			}
+		},
+		{
+			"type": "inspect",
+			"id": "bench",
+			"sprite": "bench_cups",
+			"solid": true,
+			"x": 22,
+			"y": 9,
+			"dialogue": "looks_forest/bench"
+		},
+		{
+			"type": "inspect",
+			"id": "stump",
+			"solid": true,
+			"x": 5,
+			"y": 9,
+			"dialogue": "looks_forest/stump"
+		},
+		{
+			"type": "inspect",
+			"id": "post_w",
+			"sprite": "empty_post",
+			"sprite_if": [
+				{
+					"if": "flag:has_lantern",
+					"sprite": "lantern"
+				}
+			],
+			"solid": true,
+			"x": 19,
+			"y": 3,
+			"dialogue": "looks_forest/post"
+		},
+		{
+			"type": "inspect",
+			"id": "post_e",
+			"sprite": "empty_post",
+			"sprite_if": [
+				{
+					"if": "flag:has_lantern",
+					"sprite": "lantern"
+				}
+			],
+			"solid": true,
+			"x": 24,
+			"y": 3,
+			"dialogue": "looks_forest/post"
 		},
 		{
 			"type": "enemy",

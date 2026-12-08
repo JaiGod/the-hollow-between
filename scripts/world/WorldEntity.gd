@@ -1,6 +1,8 @@
 extends Node2D
 ## Anything placed on a map: NPCs, enemies, save lanterns, items, signs,
-## puzzle stones and blockers. Behaviour is chosen by data["type"].
+## puzzle stones, blockers and inspectable objects. Behaviour is chosen by
+## data["type"]. Sprites animate from the anims declared in
+## tools/build_sprites.py (an NPC named "mira" plays "mira_idle" if it exists).
 
 const SpriteLib = preload("res://scripts/art/SpriteLib.gd")
 
@@ -11,6 +13,9 @@ var origin: Vector2
 var t: float = 0.0
 var disabled_until: float = 0.0
 var light: PointLight2D
+var still_name: String = ""
+var anim_name: String = ""
+var react_t: float = 0.0   # >0 while doing a little "noticed you" hop
 
 
 func setup(d: Dictionary) -> void:
@@ -20,7 +25,6 @@ func setup(d: Dictionary) -> void:
 	t = randf() * 10.0
 	sprite = Sprite2D.new()
 	sprite.scale = Vector2(2, 2)
-	sprite.offset = Vector2(0, -8)
 	add_child(sprite)
 	refresh_sprite()
 	if d.get("flip", false):
@@ -31,10 +35,8 @@ func setup(d: Dictionary) -> void:
 		light.color = Color("ffd98a")
 		light.energy = 0.0
 		light.texture_scale = 2.5
-		light.position = Vector2(0, -16)
+		light.position = Vector2(0, -20)
 		add_child(light)
-	if kind == "enemy":
-		sprite.modulate = Color(1, 1, 1, 0.92)
 
 
 func refresh_sprite() -> void:
@@ -46,9 +48,30 @@ func refresh_sprite() -> void:
 		"sign": sname = "sign"
 		"blocker": sname = "stone"
 		"enemy": sname = DB.enemy(data.get("enemy", "")).get("sprite", "lostling")
-	sprite.texture = SpriteLib.texture(sname)
+	for alt in data.get("sprite_if", []):
+		if GameState.check(alt.get("if", "")):
+			sname = alt["sprite"]
+			break
+	still_name = sname
+	anim_name = sname + "_idle" if SpriteLib.has_anim(sname + "_idle") else ""
+	for alt in data.get("anim_if", []):
+		if GameState.check(alt.get("if", "")):
+			anim_name = alt["anim"]
+			break
+	if sname == "":
+		sprite.texture = null
+		return
+	sprite.texture = SpriteLib.anim_texture(anim_name, t) if anim_name != "" else SpriteLib.texture(sname)
+	_place_sprite()
 	if kind == "blocker":
+		sprite.texture = SpriteLib.texture("stone")
 		sprite.modulate = Color("6a4a8a")
+
+
+func _place_sprite() -> void:
+	## Feet on the entity's origin, whatever the sprite height.
+	if sprite.texture:
+		sprite.offset = Vector2(0, -sprite.texture.get_height() / 2.0 + 2.0)
 
 
 static func _glow_texture() -> Texture2D:
@@ -80,11 +103,15 @@ func is_active() -> bool:
 
 
 func is_solid() -> bool:
-	return kind in ["npc", "save", "sign", "stone", "blocker"] and visible
+	if not visible:
+		return false
+	if kind == "inspect":
+		return data.get("solid", false)
+	return kind in ["npc", "save", "sign", "stone", "blocker"]
 
 
 func blocker_rect() -> Rect2:
-	if kind == "blocker":
+	if kind == "blocker" or (kind == "inspect" and sprite.texture == null):
 		return Rect2(position + Vector2(-16, -28), Vector2(32, 32))  # whole tile
 	return Rect2(position + Vector2(-13, -12), Vector2(26, 14))
 
@@ -93,19 +120,30 @@ func interact_rect() -> Rect2:
 	return Rect2(position + Vector2(-18, -30), Vector2(36, 36))
 
 
+func notice() -> void:
+	## Small hop when talked to: people look up when you speak to them.
+	react_t = 0.25
+
+
 func _process(delta: float) -> void:
 	t += delta
+	if anim_name != "" and sprite.texture != null:
+		sprite.texture = SpriteLib.anim_texture(anim_name, t)
+	var lift := 0.0
+	if react_t > 0.0:
+		react_t = maxf(0.0, react_t - delta)
+		lift = -2.0 if react_t > 0.12 else -1.0
 	if kind == "enemy" and visible:
 		var wander: float = data.get("wander", 24.0)
-		position = origin + Vector2(sin(t * 0.7) * wander, cos(t * 0.45) * wander * 0.4)
-		sprite.offset.y = -8 + sin(t * 4.0) * 1.5
-		sprite.modulate.a = 0.4 if Time.get_ticks_msec() / 1000.0 < disabled_until else 0.92
+		position = (origin + Vector2(sin(t * 0.7) * wander, cos(t * 0.45) * wander * 0.4)).round()
+		sprite.modulate.a = 0.4 if Time.get_ticks_msec() / 1000.0 < disabled_until else 1.0
 	elif data.get("float", false) or kind == "item":
-		sprite.offset.y = -10 + sin(t * 2.2) * 2.0
+		# Whole-pixel float so the art never sub-pixel smears.
+		lift += round(sin(t * 2.2) * 1.5)
+	if sprite.texture:
+		sprite.offset.y = -sprite.texture.get_height() / 2.0 + 2.0 + lift
 	if light:
 		var ow := get_parent().get_parent()
 		var dl = ow.get("daylight") if ow else null
 		var night: float = 1.0 - float(dl) if dl != null else 0.3
 		light.energy = 0.35 + night * 0.9 + sin(t * 3.0) * 0.05
-	if kind == "save":
-		sprite.modulate = Color(1, 1, 1).lerp(Color(1.3, 1.2, 0.9), 0.5 + 0.5 * sin(t * 3.0))

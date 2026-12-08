@@ -1,7 +1,8 @@
 {
-	"name": "The Archive Grove",
+	"name": "The Archive",
 	"region": "Memory Forest",
-	"music": "forest",
+	"music": "archive",
+	"ambience": "",
 	"outdoor": false,
 	"tint": "#d8c8b8",
 	"weather": "ink",
@@ -9,21 +10,21 @@
 		"##########################",
 		"##bbbbbbbbbbbbbbbbbbbbbb##",
 		"##bppppppppppppppppppppb##",
-		"##bpppppbbbppppbbbpppppb##",
 		"##bppppppppppppppppppppb##",
-		"##bpppbpppppppppppppbppb##",
-		"##bpppbppppppppppppbpppb##",
+		"##bppbbbbppppppppbbbbppb##",
 		"##bppppppppppppppppppppb##",
-		"###bpppppppppppppppppbb###",
-		"####bbbpppppppppppbbb#####",
-		"######bpppppppppppb#######",
-		"######b...........b#######",
-		"#######....,,,....########",
-		"########...,,,...#########",
-		"#########..,,,..##########",
-		"##########.,,,.###########",
-		"###########,,,############",
-		"###########,,,############"
+		"##bppbbbbppppppppbbbbppb##",
+		"##bppppppppppppppppppppb##",
+		"##bppbbbbppppppppbbbbppb##",
+		"###bppppppppppppppppppb###",
+		"####bbbbbppppppppbbbbb####",
+		"######bb..pppppp..bb######",
+		"#######...........########",
+		"########....,,....########",
+		"#########...,,...#########",
+		"##########..,,..##########",
+		"###########.,,.###########",
+		"############,,############"
 	],
 	"spawns": {
 		"from_forest": [
@@ -35,30 +36,37 @@
 	"exits": [
 		{
 			"rect": [
-				11,
+				12,
 				17,
-				3,
+				2,
 				1
 			],
 			"to": "forest_path",
 			"spawn": "from_grove"
 		}
 	],
+	"scenes": [
+		{
+			"id": "archive_first",
+			"if": "!flag:scene.archive_first",
+			"dialogue": "banter/archive_first"
+		}
+	],
 	"entities": [
 		{
 			"type": "save",
 			"id": "grove_lantern",
-			"x": 9,
+			"x": 8,
 			"y": 12,
-			"text": "A lantern among the books. The pages nearby are blank, as if waiting for you."
+			"dialogue": "looks_archive/lantern"
 		},
 		{
 			"type": "enemy",
 			"id": "grove_shade_a",
 			"enemy": "ink_shade",
-			"x": 7,
-			"y": 7,
-			"wander": 26
+			"x": 6,
+			"y": 5,
+			"wander": 30
 		},
 		{
 			"type": "enemy",
@@ -66,7 +74,7 @@
 			"enemy": "ink_shade",
 			"x": 18,
 			"y": 7,
-			"wander": 26
+			"wander": 30
 		},
 		{
 			"type": "enemy",
@@ -78,10 +86,43 @@
 			"dialogue": "archivist_pre"
 		},
 		{
+			"type": "inspect",
+			"id": "desk",
+			"sprite": "desk",
+			"solid": true,
+			"x": 15,
+			"y": 2,
+			"dialogue": "looks_archive/desk"
+		},
+		{
+			"type": "inspect",
+			"id": "shelf_said",
+			"solid": true,
+			"x": 6,
+			"y": 4,
+			"dialogue": "looks_archive/shelf_said"
+		},
+		{
+			"type": "inspect",
+			"id": "shelf_umbrellas",
+			"solid": true,
+			"x": 18,
+			"y": 6,
+			"dialogue": "looks_archive/shelf_umbrellas"
+		},
+		{
+			"type": "inspect",
+			"id": "shelf_village",
+			"solid": true,
+			"x": 7,
+			"y": 8,
+			"dialogue": "looks_archive/shelf_village"
+		},
+		{
 			"type": "sign",
 			"id": "grove_sign",
-			"x": 15,
-			"y": 10,
+			"x": 16,
+			"y": 12,
 			"dialogue": "sign_grove"
 		}
 	]

@@ -1,412 +1,83 @@
 extends RefCounted
-## Pixel-art pipeline, stage 1: sprites as text.
-## Each sprite is a list of rows; each character maps to a palette color.
-## Textures are built once and cached. To swap in hand-drawn art, put a PNG at
-## res://art/sprites/<name>.png — it takes priority (see docs/ARCHITECTURE.md).
+## Pixel-art pipeline, stage 1: sprites.
+## Art is authored as ASCII in tools/build_sprites.py and exported to
+## res://data/art/sprites.json (palette + sprites + animations). This file
+## turns rows into cached textures. A hand-drawn PNG at
+## res://art/sprites/<name>.png takes priority over the ASCII version.
 
-const PALETTE := {
-	"k": Color("1a1028"), "h": Color("5b3f9e"), "H": Color("7f62c9"), "s": Color("f2c9a0"),
-	"S": Color("c99a78"), "w": Color("fff6d6"), "c": Color("3a2a6a"), "b": Color("2a1a1a"),
-	"g": Color("b9f3ff"), "G": Color("6fd3ff"), "y": Color("e0b040"), "Y": Color("a07020"),
-	"r": Color("d04050"), "n": Color("4fa060"), "N": Color("2f6a40"), "p": Color("e8e0c8"),
-	"P": Color("b8ac90"), "o": Color("f09040"), "m": Color("c090e0"), "M": Color("8050a0"),
-	"i": Color("20182c"), "I": Color("4a3a6a"), "l": Color("ffe08a"), "L": Color("f0a830"),
-	"z": Color("8a8aa0"), "Z": Color("50506a"), "u": Color("4060c0"), "U": Color("2a3a80"),
-	"v": Color("c0a0ff"), "t": Color("7a4a2a"), "T": Color("4a2a1a"), "q": Color("9fe0c0"),
-}
-
-const SPRITES := {
-	"player_down": [
-		"................",
-		".....kkkkkk.....",
-		"....khhhhhhk....",
-		"...khHHHHHHhk...",
-		"...khHkkkkHhk...",
-		"..khHkssssskhk..",
-		"..khkswsswsskk..",
-		"..khkssssssshk..",
-		"...kkksSSskkk...",
-		"...kcckkkkcck...",
-		"..kcccHvvHccck..",
-		"..kcscccccccsk..",
-		"..kkccccccccckk.",
-		"...kcckkkkcck...",
-		"....kbk..kbk....",
-		"....kk....kk....",
-	],
-	"player_up": [
-		"................",
-		".....kkkkkk.....",
-		"....khhhhhhk....",
-		"...khHHHHHHhk...",
-		"...khHHHHHHhk...",
-		"..khhHHHHHHhhk..",
-		"..khhhhhhhhhhk..",
-		"..khhhhhhhhhhk..",
-		"...khhhhhhhhk...",
-		"...kcckkkkcck...",
-		"..kcccccccccck..",
-		"..kcscccccccsk..",
-		"..kkccccccccckk.",
-		"...kcckkkkcck...",
-		"....kbk..kbk....",
-		"....kk....kk....",
-	],
-	"player_side": [
-		"................",
-		"......kkkkk.....",
-		".....khhhhhk....",
-		"....khHHHHHhk...",
-		"....khHHkkkHk...",
-		"...khHHksssskk..",
-		"...khhksswssk...",
-		"...khhkssssk....",
-		"....kkksSSk.....",
-		"....kcckkkk.....",
-		"...kccccvcck....",
-		"...kccccccsk....",
-		"...kccccccck....",
-		"....kcckcck.....",
-		"....kbk.kbk.....",
-		"....kk..kk......",
-	],
-	"echo": [
-		"......gggg......",
-		".....gGGGGg.....",
-		"....gGwwwwGg....",
-		"....gGwkwkGg....",
-		"....gGwwwwGg....",
-		".....gGGGGg.....",
-		"....ggGvvGgg....",
-		"...gGGvvvvGGg...",
-		"...gGvvvvvvGg...",
-		"..g.gGvvvvGg.g..",
-		"....gGvvvvGg....",
-		".....gGvvGg.....",
-		"......gGGg......",
-		".......gg.......",
-		"......g..g......",
-		"................",
-	],
-	"clockmaker": [
-		"................",
-		".....kkkkkk.....",
-		"....kzzzzzzk....",
-		"...kzZZZZZZzk...",
-		"...kkyykkyykk...",
-		"...kyYwkkwYyk...",
-		"...ksssssssssk..",
-		"...kszzzzzzsk...",
-		"....kzzzzzzk....",
-		"...kttkyykttk...",
-		"..kttttyytttk...",
-		"..kstttttttsk...",
-		"..kttttttttttk..",
-		"...kttkkkttk....",
-		"....kbk.kbk.....",
-		"....kk...kk.....",
-	],
-	"mira": [
-		"................",
-		"......kkkk......",
-		".....kooook.....",
-		"....kooooook....",
-		"....kosssssk....",
-		"....kswsswsk....",
-		"....ksssssskll..",
-		".....kssssk.kLl.",
-		"....krrkkrrk.kl.",
-		"...krrrrrrrrk.k.",
-		"...ksrrrrrrrsk..",
-		"...krrrrrrrrrk..",
-		"..krrrrrrrrrrrk.",
-		"...kkkkkkkkkkk..",
-		".....kbk.kbk....",
-		".....kk...kk....",
-	],
-	"pip": [
-		"................",
-		"................",
-		"................",
-		"................",
-		"......qqqq......",
-		".....qwwwwq.....",
-		".....qwkwkq.....",
-		".....qwwwwq.....",
-		"......qwwq......",
-		".....qqqqqq.....",
-		"....qqgqqgqq....",
-		".....qqqqqq.....",
-		"......q..q......",
-		"......q..q......",
-		"................",
-		"................",
-	],
-	"villager": [
-		"................",
-		".....kkkkkk.....",
-		"....kUUUUUUk....",
-		"....kUuuuuUk....",
-		"....ksssssskk...",
-		"....kswsswsk....",
-		"....ksssssssk...",
-		".....kssSssk....",
-		"....kunkkknk....",
-		"...kuunnnnnuuk..",
-		"...ksnnnnnnnsk..",
-		"...knnnnnnnnnk..",
-		"...knnnnnnnnnk..",
-		"....knnkkknnk...",
-		".....kbk.kbk....",
-		".....kk...kk....",
-	],
-	"lostling": [
-		"................",
-		"................",
-		"......kkkk......",
-		"....kkuuuukk....",
-		"...kuuuuuuuuk...",
-		"..kuuuwwwwuuuk..",
-		"..kuuwwkkwwuuk..",
-		".kuuuwkkkkwuuuk.",
-		".kuuuwwkkwwuuuk.",
-		".kuuuuwwwwuuuuk.",
-		".kuuuuuuuuguuuk.",
-		".kuUuuuuuuguUuk.",
-		"..kUuUuuuuuUuk..",
-		"..kUkUUkkUUkUk..",
-		"...k.kk..kk.k...",
-		"................",
-	],
-	"thornmoth": [
-		"................",
-		".kk..........kk.",
-		"kmMk...kk...kMmk",
-		"kmmMk.kvvk.kMmmk",
-		"kmmmMkkvvkkMmmmk",
-		"kmMmmMkrrkMmmMmk",
-		".kmMmmkkkkmmMmk.",
-		"..kmmMkkkkMmmk..",
-		"..kMmmkMMkmmMk..",
-		".kmMmk.kk.kmMmk.",
-		"kMmmk..kk..kmmMk",
-		"kmmk...kk...kmmk",
-		".kk.........kk..",
-		"................",
-		"................",
-		"................",
-	],
-	"ink_shade": [
-		"................",
-		"......kkkk......",
-		".....kiiiik.....",
-		"....kiIIIIik....",
-		"....kiIwIwik....",
-		"....kiIIIIik....",
-		"...kiiiIIiiik...",
-		"..kiiiiiiiiiik..",
-		"..kiIiiiiiiIik..",
-		"..kiiiiiiiiiik..",
-		"..kiiIiiiiIiik..",
-		"...kiiiiiiiik...",
-		"...kik.ik.kik...",
-		"...ki..ik..ik...",
-		"....k..k...k....",
-		"................",
-	],
-	"archivist": [
-		"........kkkkkkkk........",
-		".......kppppPppPk.......",
-		"......kpppPppppppk......",
-		".....kppkkkpppkkkpk.....",
-		".....kppkllkpppkllk.....",
-		".....kppkkkpPpkkkpk.....",
-		".....kpppppPpppppppk....",
-		"......kPPPPPPPPPPPk.....",
-		".......kkkkkkkkkkk......",
-		"........kiiIIiik........",
-		".....kkkiiIllIiikkk.....",
-		"....kiiiiiIllIiiiiik....",
-		"...kiiIiiiiiiiiiiIiik...",
-		"..kiiiIiiiippiiiiIiiik..",
-		"..kipkIiiipPPpiiiIkpik..",
-		"..kppk.kiipPPpiik.kppk..",
-		"..kkk..kiiippiiik..kkk..",
-		".......kiiiiiiiik.......",
-		".......kiiIiiIiik.......",
-		"......kiiiIiiIiiik......",
-		"......kiiiIiiIiiik......",
-		".....kiiiik..kiiiik.....",
-		".....kkkkk....kkkkk.....",
-		"........................",
-	],
-	"lantern": [
-		"................",
-		"......kkkk......",
-		".....kYyyYk.....",
-		"......kkkk......",
-		".....kyyyyk.....",
-		"....kyllllyk....",
-		"....kylwwlyk....",
-		"....kylwwlyk....",
-		"....kyllllyk....",
-		".....kyyyyk.....",
-		"......kYYk......",
-		"......kYYk......",
-		"......kYYk......",
-		".....kYYYYk.....",
-		"....kkkkkkkk....",
-		"................",
-	],
-	"stone": [
-		"................",
-		"................",
-		"................",
-		"......kkkk......",
-		".....kzzzzk.....",
-		"....kzZzzzzk....",
-		"....kzzZzzzk....",
-		"...kzzzzzZzzk...",
-		"...kzZzzzzzzk...",
-		"...kzzzzZzzzk...",
-		"...kZzzzzzzZk...",
-		"...kZZzzzzZZk...",
-		"..kkZZZZZZZZkk..",
-		"..kkkkkkkkkkkk..",
-		"................",
-		"................",
-	],
-	"stone_lit": [
-		"................",
-		"................",
-		".......gg.......",
-		"......kkkk......",
-		".....kgggGk.....",
-		"....kgGwwGgk....",
-		"....kgwwwwgk....",
-		"...kgGwwwwGgk...",
-		"...kgGGwwGGgk...",
-		"...kgGGGGGGgk...",
-		"...kGgGGGGgGk...",
-		"...kGGggggGGk...",
-		"..kkGGGGGGGGkk..",
-		"..kkkkkkkkkkkk..",
-		"................",
-		"................",
-	],
-	"gear": [
-		"................",
-		"................",
-		"................",
-		".......kk.......",
-		"....kk.yy.kk....",
-		"....kyyyyyyk....",
-		".....yyYYyy.....",
-		"...kyyYkkYyyk...",
-		"...kyyYkkYyyk...",
-		".....yyYYyy.....",
-		"....kyyyyyyk....",
-		"....kk.yy.kk....",
-		".......kk.......",
-		"................",
-		"................",
-		"................",
-	],
-	"shard": [
-		"................",
-		"................",
-		".......k........",
-		"......kvk.......",
-		"......kvvk......",
-		".....kvwvk......",
-		".....kvwvvk.....",
-		"....kvvwvvk.....",
-		"....kvvvwvvk....",
-		".....kvvvvk.....",
-		"......kvvk......",
-		".......kk.......",
-		"................",
-		"................",
-		"................",
-		"................",
-	],
-	"sign": [
-		"................",
-		"................",
-		"................",
-		"..kkkkkkkkkkkk..",
-		"..ktttttttttTk..",
-		"..ktTTtTTTtttk..",
-		"..ktttttttttTk..",
-		"..ktTTTtTTtttk..",
-		"..kTTTTTTTTTTk..",
-		"..kkkkkttkkkkk..",
-		"......ktTk......",
-		"......ktTk......",
-		"......ktTk......",
-		".....kkkkkk.....",
-		"................",
-		"................",
-	],
-	"unfinished": [
-		"................",
-		".....k.k.k......",
-		"....k.......k...",
-		"...k..w...w..k..",
-		"....k.......k...",
-		".....k.k.k.k....",
-		"......v.v.v.....",
-		"....k.v.v.v.k...",
-		"...k..v...v..k..",
-		"....k.v.v.v.k...",
-		"......v.v.v.....",
-		".....k.....k....",
-		".....k.....k....",
-		"....k.......k...",
-		"................",
-		"................",
-	],
-	"wanderer": [
-		"................",
-		"....kkkkkkkk....",
-		"...kZZZZZZZZk...",
-		"..kkkkkkkkkkkk..",
-		"....kssssssk....",
-		"....kskkkksk....",
-		"....kssssssk....",
-		".....kZZZZk.....",
-		"...kZZZZZZZZk...",
-		"..kZZrZZZZZZZk..",
-		"..ksZrZZZZZZsk..",
-		"..kZZrZZZZZZZk..",
-		"...kZZZZZZZZk...",
-		"....kZZkkZZk....",
-		"....kbk..kbk....",
-		"....kk....kk....",
-	],
-	"soul": [
-		"...kk...",
-		"..kvvk..",
-		".kvwwvk.",
-		"kvwwwwvk",
-		"kvvwwvvk",
-		".kvvvvk.",
-		"..kvvk..",
-		"...kk...",
-	],
-}
+const DATA_PATH := "res://data/art/sprites.json"
 
 static var _cache: Dictionary = {}
+static var _data: Dictionary = {}
+static var _palette: Dictionary = {}
+
+
+static func _ensure() -> void:
+	if not _data.is_empty():
+		return
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(DATA_PATH))
+	_data = parsed if parsed is Dictionary else {"palette": {}, "sprites": {}, "anims": {}}
+	for ch in _data.get("palette", {}):
+		_palette[ch] = Color(_data["palette"][ch])
+
+
+static func color(ch: String) -> Color:
+	## Shared palette lookup, so tiles, UI and effects use the same colours.
+	_ensure()
+	return _palette.get(ch, Color.MAGENTA)
+
+
+static func has(sprite_name: String) -> bool:
+	_ensure()
+	return _data["sprites"].has(sprite_name) or ResourceLoader.exists("res://art/sprites/%s.png" % sprite_name)
+
+
+static func has_anim(anim_name: String) -> bool:
+	_ensure()
+	return _data["anims"].has(anim_name)
+
+
+static func anim_frames(anim_name: String) -> Array:
+	_ensure()
+	return _data["anims"].get(anim_name, {}).get("frames", [])
+
+
+static func anim_fps(anim_name: String) -> float:
+	_ensure()
+	return float(_data["anims"].get(anim_name, {}).get("fps", 4.0))
+
+
+static func anim_texture(anim_name: String, t: float) -> Texture2D:
+	## Frame of `anim_name` at time t (seconds). Falls back to a still sprite.
+	var frames := anim_frames(anim_name)
+	if frames.is_empty():
+		return texture(anim_name)
+	var i := int(floor(t * anim_fps(anim_name))) % frames.size()
+	return texture(frames[i])
 
 
 static func texture(sprite_name: String) -> Texture2D:
 	if _cache.has(sprite_name):
 		return _cache[sprite_name]
+	_ensure()
 	var override_path := "res://art/sprites/%s.png" % sprite_name
 	if ResourceLoader.exists(override_path):
 		_cache[sprite_name] = load(override_path)
 		return _cache[sprite_name]
-	var rows: Array = SPRITES.get(sprite_name, SPRITES["sign"])
+	var rows: Array = _data["sprites"].get(sprite_name, _data["sprites"].get("sign", ["k"]))
+	var img := image_from_rows(rows)
+	var tex := ImageTexture.create_from_image(img)
+	_cache[sprite_name] = tex
+	return tex
+
+
+static func image(sprite_name: String) -> Image:
+	_ensure()
+	return image_from_rows(_data["sprites"].get(sprite_name, ["k"]))
+
+
+static func image_from_rows(rows: Array) -> Image:
+	_ensure()
 	var w := 0
 	for r in rows:
 		w = max(w, (r as String).length())
@@ -416,8 +87,6 @@ static func texture(sprite_name: String) -> Texture2D:
 		var row: String = rows[y]
 		for x in row.length():
 			var ch := row[x]
-			if PALETTE.has(ch):
-				img.set_pixel(x, y, PALETTE[ch])
-	var tex := ImageTexture.create_from_image(img)
-	_cache[sprite_name] = tex
-	return tex
+			if _palette.has(ch):
+				img.set_pixel(x, y, _palette[ch])
+	return img

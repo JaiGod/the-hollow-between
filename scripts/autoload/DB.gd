@@ -41,9 +41,47 @@ func map(map_id: String) -> Dictionary:
 
 
 func dialogue(conversation_id: String) -> Dictionary:
-	if not _dialogue.has(conversation_id):
-		_dialogue[conversation_id] = load_json("res://data/dialogue/%s.json" % conversation_id)
-	return _dialogue[conversation_id]
+	## "pip" loads data/dialogue/pip.json. "looks_village/clock" loads the
+	## "clock" conversation from data/dialogue/looks_village.json, which keeps
+	## the many short inspect/banter scenes of one area in one file.
+	if _dialogue.has(conversation_id):
+		return _dialogue[conversation_id]
+	var conv: Dictionary = {}
+	if conversation_id.contains("/"):
+		var file := conversation_id.get_slice("/", 0)
+		var key := conversation_id.get_slice("/", 1)
+		var path := "res://data/dialogue/%s.json" % file
+		if FileAccess.file_exists(path):
+			var group: Dictionary = load_json(path)
+			conv = group.get(key, {})
+			if not conv.is_empty():
+				# Shared portraits/voices for the whole file.
+				for k in ["portraits", "voices"]:
+					if group.has(k) and not conv.has(k):
+						conv[k] = group[k]
+	elif FileAccess.file_exists("res://data/dialogue/%s.json" % conversation_id):
+		conv = load_json("res://data/dialogue/%s.json" % conversation_id)
+	if conv.is_empty():
+		push_warning("Dialogue not found: " + conversation_id)
+	_dialogue[conversation_id] = conv
+	return conv
+
+
+func dialogue_ids() -> Array:
+	## Every conversation id, including the ones inside grouped files.
+	var out: Array = []
+	for f in DirAccess.get_files_at("res://data/dialogue"):
+		if not f.ends_with(".json"):
+			continue
+		var id := f.get_basename()
+		var d: Dictionary = load_json("res://data/dialogue/" + f)
+		if d.has("nodes"):
+			out.append(id)
+		else:
+			for k in d:
+				if d[k] is Dictionary and d[k].has("nodes"):
+					out.append(id + "/" + k)
+	return out
 
 
 func enemy(enemy_id: String) -> Dictionary:
