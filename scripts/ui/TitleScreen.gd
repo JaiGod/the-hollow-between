@@ -1,5 +1,5 @@
 extends Control
-## Title screen + name entry. It changes once you've seen an ending —
+## Title screen + name entry. It changes once you've seen an ending -
 ## the Hollow remembers across playthroughs.
 
 const UITheme = preload("res://scripts/ui/UITheme.gd")
@@ -11,6 +11,21 @@ var stars: Array = []
 var menu: VBoxContainer
 var name_panel: PanelContainer
 var name_edit: LineEdit
+var name_note: Label
+var reacted_to: String = ""
+var starting: bool = false
+
+## The world has opinions about some names. Shown once; press Begin again
+## to keep the name anyway.
+const NAME_REACTIONS := {
+	"ECHO": "That name's taken. By someone who needs it more.",
+	"PIP": "Somebody's already waiting under that name.",
+	"MIRA": "She'd light a lantern for you either way.",
+	"ARCHIVIST": "Filed under: presumptuous.",
+	"OSKAR": "Item thirteen: someone stole my name.",
+	"WARDEN": "...That name. Someone almost gave it to you once.",
+	"WREN": "The name you'd have had anyway. Fair enough.",
+}
 
 
 func _ready() -> void:
@@ -40,7 +55,7 @@ func _ready() -> void:
 	add_child(menu)
 	var has_save := SaveManager.has_any_save()
 	if has_save:
-		_button("Continue", func(): main.continue_game(SaveManager.AUTOSAVE_SLOT))
+		_button("Continue", func(): main.continue_game(-1))
 	_button("New Game", _ask_name)
 	if has_save:
 		_button("Load", func(): main.open_load_menu())
@@ -49,7 +64,7 @@ func _ready() -> void:
 		_button("Quit", func(): get_tree().quit())
 	(menu.get_child(0) as Button).grab_focus.call_deferred()
 
-	var foot := UITheme.label("v%s  ·  endings found: %d/6" % [ProjectSettings.get_setting("application/config/version", "0.1"), seen.size()], 12, UITheme.DIM)
+	var foot := UITheme.label("v%s  -  endings found: %d/6" % [ProjectSettings.get_setting("application/config/version", "0.1"), seen.size()], 12, UITheme.DIM)
 	foot.position = Vector2(12, 336)
 	add_child(foot)
 
@@ -89,12 +104,16 @@ func _ask_name() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	name_panel.add_child(v)
-	v.add_child(UITheme.label("Name the one who fell.", 16, UITheme.GOLD))
+	v.add_child(UITheme.label("Who fell?", 32, UITheme.GOLD))
 	name_edit = LineEdit.new()
 	name_edit.max_length = 10
 	name_edit.placeholder_text = "Wren"
 	name_edit.text_submitted.connect(func(_t): _confirm_name())
 	v.add_child(name_edit)
+	name_note = UITheme.label("", 16, UITheme.ACCENT)
+	name_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	name_note.custom_minimum_size = Vector2(270, 0)
+	v.add_child(name_note)
 	var row := HBoxContainer.new()
 	v.add_child(row)
 	var ok := Button.new()
@@ -112,9 +131,16 @@ func _ask_name() -> void:
 
 
 func _confirm_name() -> void:
+	if starting:
+		return  # Enter and the Begin button can both fire; start only once
 	var n := name_edit.text.strip_edges()
-	if n.to_upper() == "WARDEN":
-		AudioManager.play_sfx("save", 0.5)
+	var key := n.to_upper() if n != "" else "WREN"
+	if NAME_REACTIONS.has(key) and reacted_to != key:
+		reacted_to = key
+		name_note.text = NAME_REACTIONS[key]
+		AudioManager.play_sfx("save" if key == "WARDEN" else "move", 0.5 if key == "WARDEN" else 1.0)
+		return
+	starting = true
 	main.start_new_game(n)
 
 

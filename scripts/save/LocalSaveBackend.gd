@@ -22,7 +22,9 @@ func _path(key: String) -> String:
 func read(key: String) -> Dictionary:
 	var p := _path(key)
 	if not FileAccess.file_exists(p):
-		return {}
+		p = p + ".bak"  # recover from a save interrupted mid-write
+		if not FileAccess.file_exists(p):
+			return {}
 	var parsed = JSON.parse_string(FileAccess.get_file_as_string(p))
 	return parsed if typeof(parsed) == TYPE_DICTIONARY else {}
 
@@ -35,10 +37,17 @@ func write(key: String, data: Dictionary) -> bool:
 		return false
 	f.store_string(JSON.stringify(data, "\t"))
 	f.close()
+	# Keep the previous save as .bak until the new one is in place, so a
+	# crash between these two steps can never leave the slot empty.
 	var dir := DirAccess.open(DIR)
 	if dir.file_exists(key + ".json"):
-		dir.remove(key + ".json")
-	return dir.rename(key + ".json.tmp", key + ".json") == OK
+		if dir.file_exists(key + ".json.bak"):
+			dir.remove(key + ".json.bak")
+		dir.rename(key + ".json", key + ".json.bak")
+	var ok := dir.rename(key + ".json.tmp", key + ".json") == OK
+	if ok and dir.file_exists(key + ".json.bak"):
+		dir.remove(key + ".json.bak")
+	return ok
 
 
 func exists(key: String) -> bool:

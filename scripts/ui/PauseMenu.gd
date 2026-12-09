@@ -1,5 +1,5 @@
 extends Control
-## In-world menu: Status · Quests · Party · Talents · Items · Settings.
+## In-world menu: Status - Quests - Party - Talents - Items - Settings.
 
 const UITheme = preload("res://scripts/ui/UITheme.gd")
 const SpriteLib = preload("res://scripts/art/SpriteLib.gd")
@@ -36,7 +36,7 @@ func _ready() -> void:
 	for i in TABS.size():
 		var b := Button.new()
 		b.text = TABS[i]
-		b.add_theme_font_size_override("font_size", 13)
+		b.add_theme_font_size_override("font_size", UITheme.SMALL)
 		b.pressed.connect(_set_tab.bind(i))
 		row.add_child(b)
 		tab_buttons.append(b)
@@ -48,7 +48,7 @@ func _ready() -> void:
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_theme_constant_override("separation", 4)
 	scroll.add_child(content)
-	v.add_child(UITheme.label("←/→ tabs · Z select · X / C close", 11, UITheme.DIM))
+	v.add_child(UITheme.label("Left/Right tabs - Z select - X / C close", 11, UITheme.DIM))
 	_set_tab(0)
 
 
@@ -94,17 +94,17 @@ func _status() -> void:
 	var secs := int(gs.playtime)
 	_line("Time %d:%02d:%02d" % [secs / 3600, (secs / 60) % 60, secs % 60], UITheme.DIM)
 	_line("")
-	_line("Spared %d · Defeated %d · Talked %d · Helped %d · Secrets %d" % [gs.stat("spared"), gs.stat("killed"), gs.stat("talked"), gs.stat("helped"), gs.stat("secrets")])
+	_line("Spared %d - Defeated %d - Talked %d - Helped %d - Secrets %d" % [gs.stat("spared"), gs.stat("killed"), gs.stat("talked"), gs.stat("helped"), gs.stat("secrets")])
 	_line(EndingResolver.leaning(), UITheme.ACCENT)
 
 
 func _quests() -> void:
 	if GameState.quests.is_empty():
-		_line("No quests yet. Talk to people — everyone here lost something.", UITheme.DIM)
+		_line("No quests yet. Talk to people - everyone here lost something.", UITheme.DIM)
 	for qid in GameState.quests:
 		var q: Dictionary = DB.quests.get(qid, {})
 		var done: bool = GameState.quest_state(qid) == "done"
-		_line(("✓ " if done else "• ") + q.get("title", qid), UITheme.GOOD if done else UITheme.GOLD)
+		_line(("+ " if done else "- ") + q.get("title", qid), UITheme.GOOD if done else UITheme.GOLD)
 		_line("   " + GameState.quest_step_text(qid), UITheme.DIM, 13)
 
 
@@ -113,7 +113,7 @@ func _party() -> void:
 		var c: Dictionary = DB.companions[cid]
 		var st: Dictionary = GameState.companions.get(cid, {})
 		if not st.get("recruited", false):
-			_line("??? — " + c.get("hint", "Not yet met."), UITheme.DIM)
+			_line("??? - " + c.get("hint", "Not yet met."), UITheme.DIM)
 			continue
 		var row := HBoxContainer.new()
 		var tr := TextureRect.new()
@@ -121,7 +121,7 @@ func _party() -> void:
 		tr.custom_minimum_size = Vector2(32, 32)
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		row.add_child(tr)
-		var info := UITheme.label("%s — %s\nLoyalty %d · %s" % [c["name"], c.get("role", ""), GameState.loyalty(cid), "in party" if st.get("in_party") else "waiting"], 13)
+		var info := UITheme.label("%s - %s\nLoyalty %d - %s" % [c["name"], c.get("role", ""), GameState.loyalty(cid), "in party" if st.get("in_party") else "waiting"], 13)
 		info.custom_minimum_size = Vector2(380, 0)
 		row.add_child(info)
 		var b := Button.new()
@@ -158,9 +158,9 @@ func _talents() -> void:
 			var tid: String = tdef["id"]
 			var b := Button.new()
 			var owned: bool = GameState.talents_owned.has(tid)
-			b.text = ("✓ " if owned else "") + tdef["name"]
+			b.text = ("+ " if owned else "") + tdef["name"]
 			b.tooltip_text = tdef.get("desc", "")
-			b.add_theme_font_size_override("font_size", 12)
+			b.add_theme_font_size_override("font_size", UITheme.SMALL)
 			b.disabled = not owned and not GameState.can_learn(tid)
 			b.pressed.connect(func():
 				if GameState.learn(tid):
@@ -172,7 +172,7 @@ func _talents() -> void:
 			d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			d.custom_minimum_size = Vector2(130, 0)
 			col.add_child(d)
-	_line("Mix branches freely — hybrid builds are encouraged.", UITheme.DIM, 11)
+	_line("Mix branches freely - hybrid builds are encouraged.", UITheme.DIM, 11)
 
 
 func _items() -> void:
@@ -181,7 +181,7 @@ func _items() -> void:
 	for item_id in GameState.inventory:
 		var it: Dictionary = DB.items.get(item_id, {})
 		var row := HBoxContainer.new()
-		var l := UITheme.label("%s x%d — %s" % [it.get("name", item_id), GameState.inventory[item_id], it.get("desc", "")], 13)
+		var l := UITheme.label("%s x%d - %s" % [it.get("name", item_id), GameState.inventory[item_id], it.get("desc", "")], 13)
 		l.custom_minimum_size = Vector2(440, 0)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		row.add_child(l)

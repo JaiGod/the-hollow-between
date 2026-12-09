@@ -1,21 +1,50 @@
 {
-	"start": "a",
+	"start": "start",
 	"portraits": {
-		"Juniper": "villager"
+		"Juniper": "juniper"
 	},
 	"voices": {
 		"Juniper": 1.25
 	},
 	"nodes": {
+		"start": {
+			"branch": [
+				{
+					"if": "stat:killed>=3",
+					"next": "closed"
+				},
+				{
+					"next": "a"
+				}
+			]
+		},
+		"closed": {
+			"speaker": "Juniper",
+			"text": [
+				"Oh! I... the bakery's closed. Sorry.",
+				"Just... closed. For a while."
+			]
+		},
 		"a": {
 			"speaker": "Juniper",
 			"text": [
-				"Hello! I was going to say something important. It's gone now. Oh well, it's the Hollow.",
-				"Want some Dewbread? Baked fresh this morning. Or this evening. Whenever."
+				"Hello! I was going to say something important. It's gone now. Oh well, it's the Hollow!",
+				"I remember every recipe I've ever baked and not one face. So: nice to meet you! Probably again."
 			],
+			"next": "gossip"
+		},
+		"gossip": {
+			"if": "flag:pip_home",
+			"speaker": "Juniper",
+			"text": "Mira bought a whole cake today. Mira never buys cake! Something wonderful has happened and nobody will tell me what.",
+			"next": "shop"
+		},
+		"shop": {
+			"speaker": "Juniper",
+			"text": "What'll it be?",
 			"choices": [
 				{
-					"text": "Buy Dewbread (5 shards)",
+					"text": "Dewbread (5 shards)",
 					"if": "shards>=5",
 					"do": {
 						"shards": -5,
@@ -26,7 +55,7 @@
 					"next": "bought"
 				},
 				{
-					"text": "Buy Memory Tonic (12 shards)",
+					"text": "Memory Tonic (12 shards)",
 					"if": "shards>=12",
 					"do": {
 						"shards": -12,
@@ -37,18 +66,52 @@
 					"next": "bought"
 				},
 				{
+					"text": "What's a Memory Tonic?",
+					"next": "tonic"
+				},
+				{
 					"text": "Just browsing.",
 					"next": "bye"
 				}
 			]
 		},
+		"tonic": {
+			"speaker": "Juniper",
+			"text": [
+				"Steeped from things people are glad they remember.",
+				"Tastes like the first warm day of the year. Puts the FOCUS back in you."
+			],
+			"next": "tonic_buy"
+		},
 		"bought": {
 			"speaker": "Juniper",
+			"sfx": "coins",
 			"text": "Pleasure doing business! I'll forget it happened, but I'll feel good about it."
 		},
 		"bye": {
 			"speaker": "Juniper",
 			"text": "Come back soon! I'll pretend to remember you."
+		},
+		"tonic_buy": {
+			"speaker": "Juniper",
+			"text": "Want one?",
+			"choices": [
+				{
+					"text": "Memory Tonic (12 shards)",
+					"if": "shards>=12",
+					"do": {
+						"shards": -12,
+						"give": {
+							"memory_tonic": 1
+						}
+					},
+					"next": "bought"
+				},
+				{
+					"text": "Maybe later.",
+					"next": "bye"
+				}
+			]
 		}
 	}
 }

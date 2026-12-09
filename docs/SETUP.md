@@ -25,12 +25,12 @@ scenes/Main.tscn       the only scene — everything else is built in code
 scripts/
   Main.gd              router: title ↔ overworld ↔ battle ↔ ending, UI layers
   autoload/            Events (signal bus), InputConfig, DB, GameState, SaveManager,
-                       AudioManager (procedural chiptune), Achievements (Steam bridge)
+                       AudioManager (music, ambience, foley, voices), Achievements (Steam bridge)
   world/               Overworld, Player, WorldEntity
   battle/              Battle (turn flow), BattleArena (soul/bullets), Bullet, patterns/
   ui/                  DialogueBox, TitleScreen, PauseMenu, SaveSlotMenu, Settings,
                        TouchControls, EndingScreen, UITheme
-  art/                 SpriteLib (text → pixel sprites), TileBaker (ASCII maps → textures)
+  art/                 SpriteLib (sprites.json → textures), TileBaker (ASCII maps → textures)
   systems/             EndingResolver
   save/                LocalSaveBackend
 data/                  ALL content: enemies, quests, companions, talents, items, endings,
@@ -39,7 +39,8 @@ tools/build_maps.py    map authoring + validation (widths, walkability, reachabi
 tests/                 SmokeTest + Screenshots scenes
 web/index.html         GitHub Pages landing page (the game is exported to /play/)
 docs/                  these guides + screenshots
-art/sprites/, audio/music/   optional overrides (see Architecture)
+audio/                music, ambience and foley (CC0, see CREDITS.md)
+art/sprites/          optional PNG overrides for any sprite
 ```
 
 ## Saves

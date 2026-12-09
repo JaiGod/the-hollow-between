@@ -33,8 +33,8 @@
 		"meet": {
 			"speaker": "Clockmaker",
 			"text": [
-				"Tick. Tock. Ah — a visitor with a heartbeat! Wonderful. Terrible timing, though.",
-				"The Big Clock has stopped. I've lost a gear — brass, about so big, very sentimental.",
+				"Tick. Tock. Ah! A visitor with a heartbeat. Wonderful. Terrible timing, though.",
+				"The Big Clock has stopped. I've lost a gear. Brass, about so big, very sentimental.",
 				"Since it stopped, the whole village keeps forgetting what time it is. Yesterday we had breakfast four times."
 			],
 			"choices": [
@@ -47,6 +47,10 @@
 						}
 					},
 					"next": "accept"
+				},
+				{
+					"text": "Four breakfasts sounds great.",
+					"next": "breakfast"
 				},
 				{
 					"text": "Sounds like a you problem.",
@@ -65,15 +69,38 @@
 				}
 			]
 		},
+		"breakfast": {
+			"speaker": "Clockmaker",
+			"text": [
+				"It does, doesn't it? It is not. Juniper ran out of eggs by the third one and we had to have toast about it.",
+				"So. The gear?"
+			],
+			"choices": [
+				{
+					"text": "I'll find it.",
+					"do": {
+						"quest_start": "lost_gear",
+						"loyalty": {
+							"clockmaker": 8
+						}
+					},
+					"next": "accept"
+				},
+				{
+					"text": "Not right now.",
+					"next": "rude"
+				}
+			]
+		},
 		"accept": {
 			"speaker": "Clockmaker",
-			"text": "Splendid! I last had it on a walk through the forest. East side, behind the old trees. Probably."
+			"text": "Splendid! I last had it on a walk through the forest. East side, behind the old trees. Probably. Time's been funny."
 		},
 		"rude": {
 			"speaker": "Clockmaker",
 			"text": [
 				"Hm. Rude, but accurate.",
-				"If you change your mind, I'll be here. Not that I'd know how long."
+				"If you change your mind, I'll be here. Not that I'd know for how long."
 			]
 		},
 		"waiting": {
@@ -99,9 +126,10 @@
 		"fix": {
 			"speaker": "Clockmaker",
 			"text": [
-				"*click* ... *whirr* ... TICK.",
+				"*click* ... *whirr* ...",
+				"TICK.",
 				"Listen to that. Lanternrest remembers what time it is!",
-				"Here — a Steady Lantern. It never flickers, no matter how dark the path. You'll want it if you're heading north."
+				"Here. A Steady Lantern. It never flickers, no matter how dark the path. You'll want it if you're going north."
 			],
 			"do": {
 				"take": {
@@ -109,6 +137,7 @@
 				},
 				"quest_complete": "lost_gear"
 			},
+			"event": "clock_fixed",
 			"next": "offer"
 		},
 		"offer": {
@@ -125,7 +154,7 @@
 		"ask": {
 			"speaker": "Clockmaker",
 			"text": [
-				"One more thing. A clock that ticks in one place is a sad clock.",
+				"One more thing. A clock that only ticks in one place is a sad clock.",
 				"Would you take an old tinkerer along? I'm good with puzzles. And time. Mostly time."
 			],
 			"choices": [
@@ -168,7 +197,7 @@
 		},
 		"joined": {
 			"speaker": "Clockmaker",
-			"text": "Splendid! Let me grab my second-best screwdriver. (The Clockmaker can slow time when summoned.)",
+			"text": "Splendid! Let me grab my second-best screwdriver. The best one is for emergencies.",
 			"event": "refresh"
 		},
 		"stay": {
@@ -206,9 +235,13 @@
 				},
 				{
 					"text": "Just saying hello.",
-					"next": "end"
+					"next": "hello"
 				}
 			]
+		},
+		"hello": {
+			"speaker": "Clockmaker",
+			"text": "Hello! It's exactly the right time for one."
 		}
 	}
 }

@@ -15,7 +15,7 @@
 | `DB` | Loads JSON; caches maps and conversations on demand |
 | `GameState` | The playthrough: stats, flags, history, quests, companions, inventory, talents. Condition checker + effect applier |
 | `SaveManager` | Slots, autosave, cross-save profile; storage via a backend object |
-| `AudioManager` | Synthesizes SFX and music loops; crossfades; `set_intensity()` for adaptive boss music |
+| `AudioManager` | Music (`audio/music`), looping ambience beds per map (`audio/ambience`), foley with variants and pitch jitter (`audio/sfx`), per-character text voices, crossfades and ducking |
 | `Achievements` | Local unlocks + Steam forwarding |
 
 ## Flow
@@ -38,15 +38,16 @@ Used by dialogue, entities, exits and enemies. Implemented in `GameState.check()
 Authored as ASCII in `tools/build_maps.py`, exported to `data/maps/*.json`. The script fails if a row is the wrong width, anything sits on a solid tile, an exit points to a missing spawn, or something is unreachable. Entity types: `npc`, `sign`, `save`, `item`, `enemy`, `stone` (ordered puzzle), `blocker` (vanishes when its `unless` condition is true).
 
 ## Pixel-art pipeline
-- **Sprites:** `scripts/art/SpriteLib.gd` — rows of characters mapped to a 32-color palette. Put a PNG at `res://art/sprites/<name>.png` and it replaces the text sprite automatically.
-- **Tiles:** `TileBaker` bakes a map's ASCII grid into one texture with deterministic per-tile detail, drawn at 2× with nearest filtering and pixel snapping.
-- To move to hand-made tilesets later, swap `TileBaker.bake()` for a `TileMapLayer` — map JSON stays the same.
+- **Palette:** one palette for everything, defined in `tools/build_sprites.py` and exported with the sprites. TileBaker's tile colours use the same hue families.
+- **Sprites:** drawn as ASCII in `tools/build_sprites.py` (one character = one pixel). Run `python3 tools/build_sprites.py --preview sheet.png` to validate and see the whole cast. It exports `data/art/sprites.json` (palette, sprites, animations); `SpriteLib.gd` turns rows into cached textures and plays animations (`anim_texture(name, t)`). Breathing idles are generated: the head and shoulders sink 1 px. Emotion portraits are row patches (`echo_sad`, `pip_happy`...). A PNG at `res://art/sprites/<name>.png` still overrides any sprite.
+- **Tiles:** `TileBaker` bakes a map's ASCII grid into one texture. Every tile reads its neighbours: forests merge into one canopy (trunks only on the bottom edge), water gets banks and a foam line, paths get irregular rounded edges, roofs get ridges and eaves, and anything tall shadows the tile below. `godot --headless --path . -s tools/bake_preview.gd -- out/` renders every map to PNG for review.
+- **Font:** monogram (CC0) at 16 or 32 px only; `UITheme.px()` snaps every size so text stays on the pixel grid.
 
 ## Audio
-Music is note data in `AudioManager.SONGS` (one token = an eighth note). The Hollow motif (A C E D C B A) appears in the title, boss and ending themes. Drop `res://audio/music/<song>.ogg` to replace any synthesized track.
+Music is real recorded music, not synthesized: one track per area in `audio/music/<id>.ogg`, loudness-matched (EBU R128) and looped. Maps name an `ambience` bed that plays under the music. Footsteps pick a variant and colour it by the tile underfoot. UI ticks and text voices are tiny synthesized blips; each speaker has a voice "instrument" (`DialogueBox.VOICE_KIND`) and a pitch (per dialogue file). Sources and licences: `CREDITS.md`.
 
 ## Saves & cloud
-`SaveManager` talks to a backend with four methods: `read`, `write`, `exists`, `remove`. `LocalSaveBackend` writes atomically (tmp + rename). For Steam Cloud, enable Auto-Cloud on `user://saves/*.json` in Steamworks (zero code). For Google Play Games / iCloud / a web API, write a backend with the same four methods and assign it in `SaveManager._ready()`.
+`SaveManager` talks to a backend with four methods: `read`, `write`, `exists`, `remove`. `LocalSaveBackend` writes to a temp file, keeps the previous save as `.bak` until the rename succeeds, and reads the `.bak` if a write was interrupted. For Steam Cloud, enable Auto-Cloud on `user://saves/*.json` in Steamworks (zero code). For Google Play Games / iCloud / a web API, write a backend with the same four methods and assign it in `SaveManager._ready()`.
 
 ## Adding things
 | To add… | Do this |
@@ -55,5 +56,5 @@ Music is note data in `AudioManager.SONGS` (one token = an eighth note). The Hol
 | An attack pattern | New file in `scripts/battle/patterns/`, register in `PatternLibrary.gd` |
 | A map | Add to `tools/build_maps.py`, run it, link with an exit |
 | A conversation | `data/dialogue/<id>.json`; reference it from an entity |
-| A talent | `data/talents.json` (`bonus` stats and/or `unlocks` a special) |
+| A talent | `data/talents.json` (`bonus` stats and/or `unlocks` a SKILL) |
 | An ending rule | `scripts/systems/EndingResolver.gd` + text in `data/endings.json` |

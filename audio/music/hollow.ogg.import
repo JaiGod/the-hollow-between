@@ -12,7 +12,7 @@ dest_files=["res://.godot/imported/hollow.ogg-8648ec9ee4e023ac9129c7702f7af147.o
 
 [params]
 
-loop=false
+loop=true
 loop_offset=0
 bpm=0
 beat_count=0

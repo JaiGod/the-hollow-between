@@ -50,13 +50,6 @@
 			"spawn": "from_glade"
 		}
 	],
-	"scenes": [
-		{
-			"id": "glade_first_look",
-			"if": "flag:met_echo,!flag:scene.glade_first_look",
-			"dialogue": "banter/glade_after_echo"
-		}
-	],
 	"entities": [
 		{
 			"type": "inspect",

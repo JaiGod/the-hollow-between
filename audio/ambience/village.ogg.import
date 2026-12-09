@@ -12,7 +12,7 @@ dest_files=["res://.godot/imported/village.ogg-7fd105d62f828fa92bd4239f2ca2d9ff.
 
 [params]
 
-loop=false
+loop=true
 loop_offset=0
 bpm=0
 beat_count=0

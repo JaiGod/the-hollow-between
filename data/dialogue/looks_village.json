@@ -1,0 +1,123 @@
+{
+	"portraits": {
+		"Echo": "echo",
+		"Clockmaker": "clockmaker"
+	},
+	"voices": {
+		"Echo": 1.3,
+		"Clockmaker": 0.75
+	},
+	"lantern": {
+		"start": "s",
+		"nodes": {
+			"s": {
+				"branch": [
+					{
+						"if": "flag:pip_home",
+						"next": "pip"
+					},
+					{
+						"if": "stat:killed>=3",
+						"next": "dim"
+					},
+					{
+						"next": "a"
+					}
+				]
+			},
+			"a": {
+				"speaker": "",
+				"text": "The village lantern. Warm light pools around it like spilled honey."
+			},
+			"pip": {
+				"speaker": "",
+				"text": "Someone has polished the village lantern. It's never looked brighter."
+			},
+			"dim": {
+				"speaker": "",
+				"text": "The village lantern flickers when you get close, like it isn't sure about you."
+			}
+		}
+	},
+	"clock": {
+		"start": "s",
+		"nodes": {
+			"s": {
+				"branch": [
+					{
+						"if": "quest:lost_gear=done",
+						"next": "fixed"
+					},
+					{
+						"next": "a"
+					}
+				]
+			},
+			"a": {
+				"speaker": "",
+				"text": [
+					"The Big Clock of Lanternrest. Its hands are stuck at 4:44.",
+					"Behind the glass there's a gap, about the size of a gear."
+				]
+			},
+			"fixed": {
+				"speaker": "",
+				"sfx": "tick",
+				"text": "TICK... TOCK. The Big Clock keeps time again. Somewhere in the village, someone is relieved it's lunch.",
+				"next": "c"
+			},
+			"c": {
+				"if": "party:clockmaker",
+				"speaker": "Clockmaker",
+				"text": "Listen to her go. Best sound in the world. Don't tell the birds."
+			}
+		}
+	},
+	"rack": {
+		"start": "s",
+		"nodes": {
+			"s": {
+				"branch": [
+					{
+						"if": "flag:pip_home",
+						"next": "full"
+					},
+					{
+						"next": "a"
+					}
+				]
+			},
+			"a": {
+				"speaker": "",
+				"text": [
+					"Mira's lantern rack. Every hook has a lit lantern except one.",
+					"The empty hook has a small tag on it: P."
+				]
+			},
+			"full": {
+				"speaker": "",
+				"text": "Every lantern on the rack is lit. The little tag says P, and someone has drawn a smiley face next to it."
+			}
+		}
+	},
+	"board": {
+		"start": "a",
+		"nodes": {
+			"a": {
+				"speaker": "",
+				"text": [
+					"NOTICES:",
+					"LOST: one cat, grey, answers to nothing. FOUND: one cat, grey, answers to nothing.",
+					"BAKERY OPEN WHENEVER JUNIPER REMEMBERS.",
+					"MISSING: __________. (The name has faded off the paper.)"
+				],
+				"next": "b"
+			},
+			"b": {
+				"if": "stat:killed>=2",
+				"speaker": "",
+				"text": "A fresh notice, the ink still wet: LOSTLINGS ARE VANISHING ON THE WHISPERING PATH. STAY INDOORS AFTER DARK."
+			}
+		}
+	}
+}

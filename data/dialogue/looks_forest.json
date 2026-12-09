@@ -1,0 +1,101 @@
+{
+	"portraits": {
+		"Echo": "echo",
+		"Clockmaker": "clockmaker"
+	},
+	"voices": {
+		"Echo": 1.3,
+		"Clockmaker": 0.75
+	},
+	"brambles": {
+		"start": "a",
+		"nodes": {
+			"a": {
+				"speaker": "",
+				"text": [
+					"Brambles, woven tight. Too neat to be an accident. It feels like a lock.",
+					"Somewhere on this path, something is waiting to be woken."
+				]
+			}
+		}
+	},
+	"bench": {
+		"start": "s",
+		"nodes": {
+			"s": {
+				"branch": [
+					{
+						"if": "flag:pip_home",
+						"next": "after"
+					},
+					{
+						"next": "a"
+					}
+				]
+			},
+			"a": {
+				"speaker": "",
+				"text": [
+					"A bench facing the water. Two cups on it. One full, one empty.",
+					"Someone waited here for someone. The full cup is cold."
+				],
+				"next": "e"
+			},
+			"e": {
+				"if": "party:echo",
+				"speaker": "Echo",
+				"emotion": "sad",
+				"text": "I don't like this bench. It's too patient."
+			},
+			"after": {
+				"speaker": "",
+				"text": "Someone has finally drunk the second cup."
+			}
+		}
+	},
+	"stump": {
+		"start": "a",
+		"nodes": {
+			"a": {
+				"speaker": "",
+				"text": [
+					"Carved into the stump: P + M.",
+					"The letters are small, like a child carved them. And old, like nobody's come to look in years."
+				]
+			}
+		}
+	},
+	"post": {
+		"start": "s",
+		"nodes": {
+			"s": {
+				"branch": [
+					{
+						"if": "flag:has_lantern",
+						"next": "lit"
+					},
+					{
+						"next": "a"
+					}
+				]
+			},
+			"a": {
+				"speaker": "",
+				"text": "An empty lantern hook. The path beyond it is so dark it looks solid."
+			},
+			"lit": {
+				"speaker": "",
+				"text": "Your light caught the old lantern as you passed, and it remembered how to burn."
+			}
+		}
+	},
+	"pip_spot": {
+		"start": "a",
+		"nodes": {
+			"a": {
+				"speaker": "",
+				"text": "This is where Pip waited. There's a small, round dent in the grass, and a hum still hanging in the air."
+			}
+		}
+	}
+}

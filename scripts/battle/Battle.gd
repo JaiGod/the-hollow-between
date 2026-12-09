@@ -1,9 +1,13 @@
 extends Node2D
 ## Turn-based battle with a skill-based defense phase.
-##   Player turn: FIGHT (timed hits + combos) · TALK (5 approaches) · DEFEND ·
-##                SPECIAL (Focus abilities) · ITEM · MERCY (spare / flee)
-##   Enemy turn:  steer your soul through bullet patterns; grazing builds Focus.
-## Bosses have phases (by HP *or* by turns survived, so pacifists progress too).
+##   Player turn: FIGHT (timed hits) · ACT (enemy-specific actions) · SKILL
+##                (Focus abilities) · DEFEND · ITEM · MERCY (spare / flee)
+##   Enemy turn:  steer your soul spark through bullet patterns; grazing
+##                builds Focus.
+## Every enemy can be spared by understanding it: each has its own ACTs, and
+## some only land after another (you can't ask the Thornmoth about its garden
+## until it respects you). Bosses have phases by HP *or* by turns survived,
+## so pacifists progress too.
 
 const BattleArena = preload("res://scripts/battle/BattleArena.gd")
 const PatternLibrary = preload("res://scripts/battle/patterns/PatternLibrary.gd")
@@ -15,15 +19,12 @@ signal battle_ended(result: Dictionary)
 enum S { INTRO, MENU, SUB, FIGHT, TEXT, ENEMY, END }
 
 const MENU_BOX := Rect2(40, 168, 560, 112)
-const MENU_ITEMS := ["FIGHT", "TALK", "DEFEND", "SPECIAL", "ITEM", "MERCY"]
-const TALK_KEYS := ["reason", "joke", "comfort", "intimidate", "question"]
-const SPECIALS := {
+const MENU_ITEMS := ["FIGHT", "ACT", "SKILL", "DEFEND", "ITEM", "MERCY"]
+const SKILLS := {
 	"mend": {"name": "Mend", "cost": 20, "desc": "Heal 40% HP."},
 	"time_slow": {"name": "Time Slow", "cost": 35, "desc": "Next attack moves at half speed."},
-	"energy_shield": {"name": "Energy Shield", "cost": 30, "desc": "Block the next 3 hits."},
-	"reflection": {"name": "Reflection", "cost": 40, "desc": "Turn 2 hits back on the enemy."},
-	"illusions": {"name": "Illusions", "cost": 30, "desc": "Decoys: 40% of hits miss you."},
-	"spirit_summon": {"name": "Spirit Summon", "cost": 40, "desc": "Your companions act."},
+	"energy_shield": {"name": "Shield", "cost": 30, "desc": "Block the next 3 hits."},
+	"spirit_summon": {"name": "Call Friends", "cost": 40, "desc": "Your companions act."},
 }
 
 var enemy_id: String
@@ -34,23 +35,28 @@ var e_max_hp: int
 var e_atk: int
 var e_def: int
 var mercy: int = 0
+var mercy_known: bool = false
 var phase: int = 0
 var turn: int = 0
-var talk_used: Dictionary = {}
+var acts_done: Dictionary = {}
 var difficulty_mod: float = 0.0
 var is_boss: bool = false
+var ended: bool = false
 
 var state: int = S.INTRO
 var arena
 var enemy_sprite: Sprite2D
+var enemy_anim: String = ""
+var enemy_scale: float = 3.0
 var enemy_base: Vector2 = Vector2(320, 96)
+var hurt_flash: float = 0.0
 var shake: float = 0.0
 var screen_shake: float = 0.0
 var bg_t: float = 0.0
 var fight_layer: Node2D
 var ui: Control
 var text_label: RichTextLabel
-var sub_box: VBoxContainer
+var sub_box: GridContainer
 var buttons: Array = []
 var menu_i: int = 0
 var sub_items: Array = []
@@ -60,10 +66,11 @@ var hp_bar: ProgressBar
 var hp_label: Label
 var fp_bar: ProgressBar
 var fp_label: Label
-var mercy_label: Label
 var bubble: PanelContainer
 var bubble_label: Label
+var tip_label: Label
 var popups: Array = []
+var motes: Array = []   # memory motes when an enemy comes apart
 
 var fight: Dictionary = {}
 var patterns: Array = []
@@ -75,6 +82,7 @@ var hits_taken: int = 0
 var text_queue: Array = []
 var after_text: Callable
 var typing_t: float = 0.0
+var last_blip: int = -1
 
 
 func start(id: String, ctx: Dictionary) -> void:
@@ -86,18 +94,23 @@ func start(id: String, ctx: Dictionary) -> void:
 	e_hp = e_max_hp
 	e_atk = int(enemy.get("atk", 4))
 	e_def = int(enemy.get("def", 0))
+	mercy_known = GameState.talents_owned.has("mystic_read")
 	if is_boss and GameState.stat("killed") >= 3:
 		difficulty_mod += 0.25  # the world remembers what you did
 	GameState.add_stat("battles")
 	_build()
 	AudioManager.play_music(enemy.get("music", "boss" if is_boss else "battle"), 0.3)
-	AudioManager.set_intensity(1.0)
+	AudioManager.play_ambience("")
 	var intro: String = enemy.get("intro", "%s appears." % enemy.get("name", "Something"))
 	for v in enemy.get("intro_if", []):
 		if GameState.check(v.get("if", "")):
 			intro = v["text"]
 			break
-	_say([intro], _to_menu)
+	var lines: Array = [intro]
+	if not _tip_seen("act"):
+		lines.append("(You don't have to fight. ACT to understand them. When they're ready, MERCY.)")
+		_mark_tip("act")
+	_say(lines, _to_menu)
 
 
 # ---------------------------------------------------------------------- build
@@ -108,19 +121,21 @@ func _build() -> void:
 	arena.set_box(MENU_BOX, true)
 	arena.soul_hit.connect(_on_soul_hit)
 	arena.soul_grazed.connect(_on_graze)
-	var words: Array = [GameState.player_name.to_upper(), "lost", "forgotten", "again"]
-	for h in GameState.history:
-		words.append(str(h["id"]).replace("_", " ").left(12))
-	if GameState.stat("killed") > 0:
-		words.append("%d GONE" % GameState.stat("killed"))
-	if GameState.stat("spared") > 0:
-		words.append("%d SPARED" % GameState.stat("spared"))
-	arena.words = words
+	arena.words = _history_words()
 
+	var sname: String = enemy.get("sprite", "lostling")
+	var battle_name := sname + "_battle"
 	enemy_sprite = Sprite2D.new()
-	enemy_sprite.texture = SpriteLib.texture(enemy.get("sprite", "lostling"))
+	if SpriteLib.has(battle_name):
+		enemy_sprite.texture = SpriteLib.texture(battle_name)
+		enemy_anim = battle_name + "_idle" if SpriteLib.has_anim(battle_name + "_idle") else ""
+	else:
+		enemy_sprite.texture = SpriteLib.texture(sname)
+		enemy_anim = sname + "_idle" if SpriteLib.has_anim(sname + "_idle") else ""
 	var tex_h: float = enemy_sprite.texture.get_height()
-	enemy_sprite.scale = Vector2.ONE * (96.0 / tex_h if tex_h > 16 else 5.0)
+	enemy_scale = maxf(2.0, floor(118.0 / tex_h))
+	enemy_sprite.scale = Vector2.ONE * enemy_scale
+	enemy_base = Vector2(320, 156 - tex_h * enemy_scale / 2.0)
 	enemy_sprite.position = enemy_base
 	add_child(enemy_sprite)
 	move_child(enemy_sprite, 0)
@@ -138,37 +153,42 @@ func _build() -> void:
 	text_label = RichTextLabel.new()
 	text_label.bbcode_enabled = true
 	text_label.scroll_active = false
-	text_label.position = MENU_BOX.position + Vector2(16, 12)
-	text_label.size = MENU_BOX.size - Vector2(32, 20)
+	text_label.position = MENU_BOX.position + Vector2(16, 10)
+	text_label.size = MENU_BOX.size - Vector2(32, 16)
 	text_label.mouse_filter = Control.MOUSE_FILTER_STOP
 	text_label.gui_input.connect(_on_text_input)
 	ui.add_child(text_label)
 
-	sub_box = VBoxContainer.new()
-	sub_box.position = MENU_BOX.position + Vector2(14, 8)
+	sub_box = GridContainer.new()
+	sub_box.position = MENU_BOX.position + Vector2(14, 6)
 	sub_box.size = Vector2(MENU_BOX.size.x - 28, 0)
-	sub_box.add_theme_constant_override("separation", 1)
+	sub_box.add_theme_constant_override("v_separation", 0)
+	sub_box.add_theme_constant_override("h_separation", 8)
 	ui.add_child(sub_box)
+
+	tip_label = UITheme.label("", 16, UITheme.DIM)
+	tip_label.position = Vector2(40, 150)
+	tip_label.size = Vector2(560, 16)
+	tip_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ui.add_child(tip_label)
 
 	var stats := HBoxContainer.new()
 	stats.position = Vector2(40, 284)
 	stats.size = Vector2(560, 20)
 	stats.add_theme_constant_override("separation", 8)
 	ui.add_child(stats)
-	name_label = UITheme.label("%s  LV %d" % [GameState.player_name.to_upper(), GameState.level], 14)
+	name_label = UITheme.label("", 16)
 	stats.add_child(name_label)
-	stats.add_child(UITheme.label("HP", 14, UITheme.DIM))
-	hp_bar = _bar(Color("ffd94a"), 90)
+	stats.add_child(UITheme.label("HP", 16, UITheme.DIM))
+	hp_bar = _bar(Color("ffd878"), 90)
 	stats.add_child(hp_bar)
-	hp_label = UITheme.label("", 14)
+	hp_label = UITheme.label("", 16)
 	stats.add_child(hp_label)
-	stats.add_child(UITheme.label("FOCUS", 14, UITheme.DIM))
+	stats.add_child(UITheme.label("FOCUS", 16, UITheme.DIM))
 	fp_bar = _bar(Color("9fdcff"), 70)
 	stats.add_child(fp_bar)
-	fp_label = UITheme.label("", 14)
+	fp_label = UITheme.label("", 16)
 	stats.add_child(fp_label)
-	mercy_label = UITheme.label("", 14, UITheme.GOLD)
-	stats.add_child(mercy_label)
 
 	var row := HBoxContainer.new()
 	row.position = Vector2(29, 310)
@@ -179,26 +199,45 @@ func _build() -> void:
 		b.text = MENU_ITEMS[i]
 		b.custom_minimum_size = Vector2(92, 36)
 		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_font_size_override("font_size", 14)
+		b.add_theme_font_size_override("font_size", UITheme.LARGE)
 		b.pressed.connect(_on_menu_button.bind(i))
 		row.add_child(b)
 		buttons.append(b)
 
 	bubble = PanelContainer.new()
-	bubble.add_theme_stylebox_override("panel", UITheme.panel_style(Color("20182c"), Color("fff6d6"), 2))
-	bubble.position = Vector2(376, 40)
-	bubble_label = UITheme.label("", 13, Color("20182c"))
+	bubble.add_theme_stylebox_override("panel", UITheme.panel_style(Color("20182c"), Color("fff6e6"), 2))
+	bubble.position = Vector2(392, 34)
+	bubble_label = UITheme.label("", 16, Color("20182c"))
 	bubble_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	bubble_label.custom_minimum_size = Vector2(180, 0)
+	bubble_label.custom_minimum_size = Vector2(170, 0)
 	bubble.add_child(bubble_label)
 	bubble.hide()
 	ui.add_child(bubble)
 	_refresh_stats()
 
 
+func _history_words() -> Array:
+	## The Archivist's pages are written with YOUR story: names you helped,
+	## what you did, what you are.
+	var words: Array = [GameState.player_name.to_upper()]
+	if GameState.get_flag("pip_home"):
+		words.append("PIP")
+	if GameState.quest_state("lost_gear") == "done":
+		words.append("TICK")
+	if GameState.party().has("echo"):
+		words.append("ECHO")
+	if GameState.stat("killed") > 0:
+		words.append("%d ERASED" % GameState.stat("killed"))
+	if GameState.stat("spared") > 0:
+		words.append("%d SPARED" % GameState.stat("spared"))
+	for w in ["filed", "forgotten", "again", "by request"]:
+		words.append(w)
+	return words
+
+
 func _bar(c: Color, w: float) -> ProgressBar:
 	var p := ProgressBar.new()
-	p.custom_minimum_size = Vector2(w, 12)
+	p.custom_minimum_size = Vector2(w, 10)
 	p.show_percentage = false
 	var fill := StyleBoxFlat.new()
 	fill.bg_color = c
@@ -215,12 +254,12 @@ func _refresh_stats() -> void:
 	fp_bar.max_value = GameState.MAX_FOCUS
 	fp_bar.value = GameState.focus
 	fp_label.text = str(GameState.focus)
-	mercy_label.text = "SPARE!" if mercy >= 100 else ""
 	for i in buttons.size():
-		var sel: bool = state == S.MENU and i == menu_i
+		var sel: bool = (state == S.MENU or state == S.SUB) and i == menu_i
 		buttons[i].add_theme_color_override("font_color", UITheme.GOLD if sel else Color.WHITE)
-		buttons[i].add_theme_stylebox_override("normal", UITheme.panel_style(UITheme.GOLD if sel else UITheme.DIM, Color("2a1e4a") if sel else Color("1c1434"), 2))
-	buttons[5].text = "MERCY*" if mercy >= 100 else "MERCY"
+		buttons[i].add_theme_stylebox_override("normal", UITheme.panel_style(UITheme.GOLD if sel else UITheme.DIM, Color("2a1e4a") if sel else Color("1a1230"), 2))
+	buttons[5].add_theme_color_override("font_color", UITheme.GOLD if mercy >= 100 else (UITheme.GOLD if menu_i == 5 else Color.WHITE))
+	buttons[5].text = "MERCY" if mercy < 100 else "SPARE!"
 
 
 # ----------------------------------------------------------------- text flow
@@ -241,20 +280,27 @@ func _next_line() -> void:
 			cb.call()
 		return
 	var line: String = text_queue.pop_front()
-	text_label.text = "* " + GameState.format_text(line.replace("{enemy}", enemy.get("name", "It")))
+	text_label.text = "* " + _fmt(line)
 	text_label.visible_characters = 0
 	typing_t = 0.0
+	last_blip = -1
 	text_label.show()
+
+
+func _fmt(s: String) -> String:
+	return GameState.format_text(s.replace("{enemy}", enemy.get("name", "It")))
 
 
 func _to_menu() -> void:
 	state = S.MENU
 	sub_box.hide()
 	text_label.show()
-	var flavor: Array = enemy.get("flavor", ["{enemy} waits."])
+	var flavor: Array = _current_phase().get("flavor", enemy.get("flavor", ["{enemy} waits."]))
 	if mercy >= 100:
 		flavor = [enemy.get("spare_ready", "{enemy} doesn't want to fight anymore.")]
-	text_label.text = "* " + GameState.format_text(str(flavor[randi() % flavor.size()]).replace("{enemy}", enemy.get("name", "It")))
+	elif e_hp <= e_max_hp / 4 and enemy.has("low_hp"):
+		flavor = [enemy["low_hp"]]
+	text_label.text = "* " + _fmt(str(flavor[randi() % flavor.size()]))
 	text_label.visible_characters = -1
 	_refresh_stats()
 
@@ -265,15 +311,23 @@ func _process(delta: float) -> void:
 	bg_t += delta
 	shake = maxf(0.0, shake - delta * 18.0)
 	screen_shake = maxf(0.0, screen_shake - delta * 20.0)
-	position = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * screen_shake
+	hurt_flash = maxf(0.0, hurt_flash - delta * 5.0)
+	var shake_on: bool = SaveManager.setting("screen_shake", true)
+	position = (Vector2(randf_range(-1, 1), randf_range(-1, 1)) * screen_shake).round() if shake_on else Vector2.ZERO
 	if enemy_sprite and state != S.END:
-		enemy_sprite.position = enemy_base + Vector2(sin(bg_t * 1.7) * 4.0 + randf_range(-shake, shake), sin(bg_t * 2.3) * 3.0)
+		if enemy_anim != "":
+			enemy_sprite.texture = SpriteLib.anim_texture(enemy_anim, bg_t)
+		var sway := Vector2(round(sin(bg_t * 1.1) * 2.0), round(sin(bg_t * 1.7) * 1.5))
+		enemy_sprite.position = enemy_base + sway + Vector2(round(randf_range(-shake, shake)), 0)
+		enemy_sprite.modulate = Color(1, 1, 1).lerp(Color(3, 3, 3), hurt_flash)
 	if state == S.TEXT and text_label.visible_characters != -1:
-		typing_t += delta * 60.0
-		text_label.visible_characters = int(typing_t)
-		if int(typing_t) % 3 == 0:
-			AudioManager.play_sfx("blip", 0.9)
-		if text_label.visible_characters >= text_label.get_total_character_count():
+		typing_t += delta * 50.0 * float(SaveManager.setting("text_speed", 1.0))
+		var n := int(typing_t)
+		text_label.visible_characters = n
+		if n != last_blip and n % 2 == 0:
+			last_blip = n
+			AudioManager.voice("narrator", 1.0)
+		if n >= text_label.get_total_character_count():
 			text_label.visible_characters = -1
 	if state == S.FIGHT:
 		_update_fight(delta)
@@ -286,6 +340,11 @@ func _process(delta: float) -> void:
 		if p["t"] > 1.0:
 			p["node"].queue_free()
 			popups.erase(p)
+	for m in motes:
+		m["life"] -= delta
+		m["vel"] += Vector2(randf_range(-20, 20), -30) * delta
+		m["pos"] += m["vel"] * delta
+	motes = motes.filter(func(m): return m["life"] > 0.0)
 	queue_redraw()
 	fight_layer.queue_redraw()
 
@@ -293,16 +352,25 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var bgc := Color(enemy.get("bg", "#1a1030"))
 	draw_rect(Rect2(-10, -10, 660, 380), Color("07040e"))
-	for i in 14:
-		var y := fmod(bg_t * 14.0 + i * 28.0, 170.0)
-		draw_line(Vector2(0, y), Vector2(640, y), Color(bgc, 0.35), 1.0)
+	# A slow grid of light behind the enemy: the "inside" of a memory.
+	for i in 12:
+		var y := int(fmod(bg_t * 10.0 + i * 16.0, 192.0)) / 2 * 2
+		draw_rect(Rect2(0, y, 640, 2), Color(bgc, 0.18 + 0.1 * (y / 192.0)))
 	for i in 21:
-		var x := i * 32.0 + fmod(bg_t * 6.0, 32.0)
-		draw_line(Vector2(x, 0), Vector2(x - 40, 170), Color(bgc, 0.25), 1.0)
-	# enemy HP gauge (only after you've hurt it — you shouldn't see a target before you choose violence)
+		var x := int(i * 32.0 + fmod(bg_t * 6.0, 32.0)) / 2 * 2
+		draw_rect(Rect2(x, 0, 2, 160), Color(bgc, 0.12))
+	draw_rect(Rect2(0, 158, 640, 2), Color(bgc, 0.5))
+	# enemy HP only after you've chosen violence; mercy once you understand it
 	if e_hp < e_max_hp:
-		draw_rect(Rect2(260, 152, 120, 6), Color("3a1020"))
-		draw_rect(Rect2(260, 152, 120.0 * e_hp / e_max_hp, 6), Color("ff6a7a"))
+		draw_rect(Rect2(260, 10, 120, 6), Color("3a1020"))
+		draw_rect(Rect2(260, 10, 120.0 * e_hp / e_max_hp, 6), Color("ff6a7a"))
+	if mercy_known and state != S.END:
+		var y := 18 if e_hp < e_max_hp else 10
+		draw_rect(Rect2(260, y, 120, 6), Color("2a2a10"))
+		draw_rect(Rect2(260, y, 120.0 * mercy / 100.0, 6), Color("ffd878"))
+	for m in motes:
+		var a: float = clampf(m["life"] / 1.2, 0.0, 1.0)
+		draw_rect(Rect2((m["pos"] as Vector2).round(), Vector2(m["size"], m["size"])), Color(m["color"], a))
 
 
 # ---------------------------------------------------------------------- input
@@ -325,7 +393,21 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif event.is_action_pressed("confirm"):
 				_choose(menu_i)
 		S.SUB:
-			if event.is_action_pressed("move_up"):
+			var cols: int = sub_box.columns
+			if cols > 1 and (event.is_action_pressed("move_left") or event.is_action_pressed("move_right")):
+				var step := 1 if event.is_action_pressed("move_right") else -1
+				sub_i = clampi(sub_i + step, 0, sub_items.size() - 1)
+				AudioManager.play_sfx("move")
+				_refresh_sub()
+			elif event.is_action_pressed("move_up") and cols > 1:
+				sub_i = sub_i - 2 if sub_i >= 2 else sub_i
+				AudioManager.play_sfx("move")
+				_refresh_sub()
+			elif event.is_action_pressed("move_down") and cols > 1:
+				sub_i = sub_i + 2 if sub_i + 2 < sub_items.size() else sub_i
+				AudioManager.play_sfx("move")
+				_refresh_sub()
+			elif event.is_action_pressed("move_up"):
 				sub_i = (sub_i - 1 + sub_items.size()) % sub_items.size()
 				AudioManager.play_sfx("move")
 				_refresh_sub()
@@ -350,7 +432,6 @@ func _advance_text() -> void:
 	if text_label.visible_characters != -1:
 		text_label.visible_characters = -1
 	else:
-		AudioManager.play_sfx("move")
 		_next_line()
 
 
@@ -370,41 +451,46 @@ func _choose(i: int) -> void:
 	match MENU_ITEMS[i]:
 		"FIGHT":
 			_start_fight()
-		"TALK":
+		"ACT":
+			var items: Array = [{"label": "Check", "action": "check", "arg": "", "enabled": true}]
+			var acts := _acts()
+			for k in acts:
+				var a: Dictionary = acts[k]
+				items.append({"label": a.get("label", k.capitalize()), "action": "act", "arg": k, "enabled": true})
+			_open_sub(items, true)
+		"SKILL":
 			var items: Array = []
-			for k in TALK_KEYS:
-				items.append({"label": k.capitalize() + (" (again)" if talk_used.has(k) else ""), "action": "talk", "arg": k, "enabled": true})
+			for s in GameState.specials():
+				var def: Dictionary = SKILLS.get(s, {})
+				if def.is_empty():
+					continue
+				items.append({"label": "%s  %d FP  - %s" % [def["name"], def["cost"], def["desc"]], "action": "skill", "arg": s, "enabled": GameState.focus >= int(def["cost"])})
 			_open_sub(items)
 		"DEFEND":
 			defending = true
 			GameState.add_focus(10)
-			_say(["You steady yourself and raise your guard. (+10 Focus)"], _enemy_turn)
-		"SPECIAL":
-			var items: Array = []
-			for s in GameState.specials():
-				var def: Dictionary = SPECIALS.get(s, {})
-				if def.is_empty():
-					continue
-				items.append({"label": "%s  [%d FP]  %s" % [def["name"], def["cost"], def["desc"]], "action": "special", "arg": s, "enabled": GameState.focus >= int(def["cost"])})
-			_open_sub(items)
+			_say(["You brace yourself. (Damage halved this turn, +10 FOCUS.)"], _enemy_turn)
 		"ITEM":
 			var items: Array = []
 			for item_id in GameState.inventory:
 				var it: Dictionary = DB.items.get(item_id, {})
 				if it.get("battle", false):
-					items.append({"label": "%s x%d  %s" % [it.get("name", item_id), GameState.inventory[item_id], it.get("desc", "")], "action": "item", "arg": item_id, "enabled": true})
+					items.append({"label": "%s x%d  - %s" % [it.get("name", item_id), GameState.inventory[item_id], it.get("desc", "")], "action": "item", "arg": item_id, "enabled": true})
 			if items.is_empty():
 				items.append({"label": "Your pockets are empty.", "action": "none", "arg": "", "enabled": false})
 			_open_sub(items)
 		"MERCY":
 			_open_sub([
-				{"label": "Spare" + ("  ★" if mercy >= 100 else ""), "action": "spare", "arg": "", "enabled": true},
-				{"label": "Flee" if not is_boss else "Flee (impossible)", "action": "flee", "arg": "", "enabled": not is_boss},
+				{"label": "Spare" + ("  - they're ready" if mercy >= 100 else ""), "action": "spare", "arg": "", "enabled": true},
+				{"label": "Flee" if not is_boss else "Flee (it won't let you)", "action": "flee", "arg": "", "enabled": not is_boss},
 			])
 
 
-func _open_sub(items: Array) -> void:
+func _open_sub(items: Array, two_columns: bool = false) -> void:
+	## ACT lists use two columns of short labels (like a choice of moves);
+	## SKILL/ITEM lists are one column of longer descriptions.
 	state = S.SUB
+	sub_box.columns = 2 if two_columns else 1
 	sub_items = items
 	sub_i = 0
 	text_label.hide()
@@ -417,7 +503,10 @@ func _open_sub(items: Array) -> void:
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.focus_mode = Control.FOCUS_NONE
 		b.flat = true
-		b.add_theme_font_size_override("font_size", 14)
+		b.add_theme_font_size_override("font_size", UITheme.LARGE if two_columns or items.size() <= 3 else UITheme.SMALL)
+		b.custom_minimum_size = Vector2(262 if two_columns else 520, 0)
+		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
 		b.disabled = not items[i]["enabled"]
 		b.pressed.connect(_pick_sub.bind(i))
 		sub_box.add_child(b)
@@ -444,8 +533,9 @@ func _pick_sub(i: int) -> void:
 		return
 	AudioManager.play_sfx("select")
 	match it["action"]:
-		"talk": _do_talk(it["arg"])
-		"special": _do_special(it["arg"])
+		"check": _do_check()
+		"act": _do_act(it["arg"])
+		"skill": _do_skill(it["arg"])
 		"item": _do_item(it["arg"])
 		"spare": _do_spare()
 		"flee": _do_flee()
@@ -457,7 +547,7 @@ func _start_fight() -> void:
 	state = S.FIGHT
 	text_label.hide()
 	sub_box.hide()
-	fight = {"x": 0.0, "dir": 1.0, "speed": 1.0, "hits": 0, "total": 0, "results": [], "flash": 0.0}
+	fight = {"x": 0.0, "dir": 1.0, "speed": 1.0, "hits": 0, "total": 0, "flash": 0.0}
 
 
 func _update_fight(delta: float) -> void:
@@ -470,6 +560,8 @@ func _update_fight(delta: float) -> void:
 
 
 func _fight_press() -> void:
+	if state != S.FIGHT:
+		return
 	var x: float = fight["x"]
 	var off := absf(x - 0.5) * 2.0  # 0 = dead center, 1 = edge
 	var quality := 1.0 - off
@@ -480,14 +572,15 @@ func _fight_press() -> void:
 	fight["hits"] += 1
 	fight["total"] += dmg
 	fight["flash"] = 1.0
-	shake = 10.0 if crit else 6.0
+	shake = 6.0 if crit else 4.0
+	hurt_flash = 1.0
 	AudioManager.play_sfx("crit" if crit else "hit")
-	_popup(("CRIT " if crit else "") + str(dmg), enemy_base + Vector2(randf_range(-30, 30), -40 - fight["hits"] * 10), UITheme.GOLD if crit else Color.WHITE)
+	_popup(("CRIT " if crit else "") + str(dmg), enemy_base + Vector2(randf_range(-30, 30), -40 - fight["hits"] * 12), UITheme.GOLD if crit else Color.WHITE)
 	if quality > 0.62 and fight["hits"] < 3:
 		fight["dir"] = -fight["dir"]
 		fight["speed"] *= 1.3
 		fight["x"] = 0.0 if fight["dir"] > 0 else 1.0
-		_popup("COMBO!", Vector2(320, 150), UITheme.ACCENT)
+		_popup("AGAIN!", Vector2(300, 140), UITheme.ACCENT)
 	else:
 		_finish_fight()
 
@@ -503,6 +596,9 @@ func _finish_fight() -> void:
 	if total > 0:
 		lines.append("You struck %d time%s for %d damage." % [fight["hits"], "" if fight["hits"] == 1 else "s", total])
 		mercy = max(0, mercy - 10)
+		if enemy.has("hurt_line") and not acts_done.has("_hurt"):
+			acts_done["_hurt"] = true
+			lines.append(enemy["hurt_line"])
 	else:
 		lines.append("You missed.")
 	_say(lines, _enemy_turn)
@@ -511,50 +607,88 @@ func _finish_fight() -> void:
 func _draw_fight() -> void:
 	if state != S.FIGHT:
 		return
-	var track := Rect2(120, 200, 400, 44)
-	fight_layer.draw_rect(track, Color("1c1434"))
+	var track := Rect2(120, 196, 400, 44)
+	fight_layer.draw_rect(track.grow(2), Color("1b1324"))
+	fight_layer.draw_rect(track, Color("1a1230"))
 	for i in 20:
 		var w := track.size.x / 20.0
 		var c := 1.0 - absf((i + 0.5) / 20.0 - 0.5) * 2.0
-		fight_layer.draw_rect(Rect2(track.position.x + i * w + 1, track.position.y + 4, w - 2, track.size.y - 8), Color(0.3 + c * 0.6, 0.2 + c * 0.5, 0.5, 1))
-	var cw: float = track.size.x * GameState.crit_window()
-	fight_layer.draw_rect(Rect2(track.get_center().x - cw, track.position.y, cw * 2.0, track.size.y), Color("ffe08a"), false, 2.0)
-	var cx: float = track.position.x + track.size.x * float(fight.get("x", 0.0))
-	fight_layer.draw_rect(Rect2(cx - 3, track.position.y - 6, 6, track.size.y + 12), Color.WHITE.lerp(Color("ffe08a"), fight.get("flash", 0.0)))
-	fight_layer.draw_string(ThemeDB.fallback_font, Vector2(170, 270), "Press Z / tap when the bar is in the center", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UITheme.DIM)
+		fight_layer.draw_rect(Rect2(track.position.x + i * w + 1, track.position.y + 4, w - 2, track.size.y - 8), Color(0.25 + c * 0.55, 0.18 + c * 0.45, 0.45, 1))
+	var cw: float = round(track.size.x * GameState.crit_window())
+	fight_layer.draw_rect(Rect2(track.get_center().x - cw, track.position.y, cw * 2.0, track.size.y), Color("ffd878"), false, 2.0)
+	var cx: float = round(track.position.x + track.size.x * float(fight.get("x", 0.0)))
+	fight_layer.draw_rect(Rect2(cx - 3, track.position.y - 6, 6, track.size.y + 12), Color.WHITE.lerp(Color("ffd878"), fight.get("flash", 0.0)))
+	fight_layer.draw_string(UITheme.font(), Vector2(150, 262), "Press Z / tap when the bar crosses the middle", HORIZONTAL_ALIGNMENT_LEFT, -1, UITheme.SMALL, UITheme.DIM)
 
 
-# ----------------------------------------------------------------------- TALK
+# ------------------------------------------------------------------------ ACT
 
-func _do_talk(key: String) -> void:
+func _acts() -> Dictionary:
+	## Acts for the current boss phase override the base ones.
+	var acts: Dictionary = enemy.get("acts", {}).duplicate()
+	for k in _current_phase().get("acts", {}):
+		acts[k] = _current_phase()["acts"][k]
+	return acts
+
+
+func _do_check() -> void:
+	var lines: Array = ["%s - ATK %d DEF %d. %s" % [enemy.get("name", "?").to_upper(), e_atk, e_def, enemy.get("check", "")]]
+	if GameState.talents_owned.has("mystic_read") and enemy.has("hint"):
+		lines.append("(You read the room: " + enemy["hint"] + ")")
+	mercy_known = true
+	_say(lines, _to_menu)  # checking is free, like reading a sign
+
+
+func _do_act(key: String) -> void:
 	GameState.add_stat("talked")
-	var talk: Dictionary = enemy.get("talk", {})
-	var entry: Dictionary = talk.get(key, {"text": "You try. {enemy} doesn't understand.", "mercy": 5})
-	var phase_talk: Dictionary = enemy.get("phases", [{}])[min(phase, enemy.get("phases", [{}]).size() - 1)].get("talk", {}) if is_boss else {}
-	if phase_talk.has(key):
-		entry = phase_talk[key]
+	mercy_known = true
+	var entry: Dictionary = _acts().get(key, {"text": "You try. {enemy} doesn't understand.", "mercy": 5}).duplicate()
+	# Variants: the same action lands differently depending on what you've
+	# done ("if": a world condition, "after": an ACT already used this fight).
+	for v in entry.get("variants", []):
+		var after_ok: bool = not v.has("after") or acts_done.has(v["after"])
+		var if_ok: bool = not v.has("if") or GameState.check(v["if"])
+		if after_ok and if_ok:
+			for k in v:
+				if k != "if" and k != "after":
+					entry[k] = v[k]
+			break
+	if entry.has("requires") and not acts_done.has(entry["requires"]):
+		entry["mercy"] = int(entry.get("too_soon_mercy", 0))
+		entry["text"] = entry.get("too_soon", entry.get("text", ""))
+		entry.erase("reply")
 	var gain := int(entry.get("mercy", 10))
+	if gain > 0 and GameState.talents_owned.has("mystic_kind"):
+		gain = int(gain * 1.25)
 	var lines: Array = [entry.get("text", "...")]
-	if talk_used.has(key) and gain > 0:
+	if acts_done.has(key) and gain > 0:
 		gain = int(gain * 0.3)
 		lines = [entry.get("repeat", "You try that again. It means less the second time.")]
 	elif entry.has("reply"):
 		lines.append(entry["reply"])
-	talk_used[key] = true
+	for extra in entry.get("extra_if", []):
+		if GameState.check(extra.get("if", "")):
+			lines.append(extra["text"])
+			gain += int(extra.get("mercy", 0))
+	acts_done[key] = true
 	mercy = clampi(mercy + gain, 0, 100)
 	e_atk = max(1, e_atk + int(entry.get("atk", 0)))
 	difficulty_mod += float(entry.get("difficulty", 0.0))
 	if entry.has("do"):
 		GameState.apply_effects(entry["do"])
+	if gain >= 30:
+		_sparkle_enemy(Color("ffd878"))
+	elif gain < 0:
+		shake = 4.0
 	if mercy >= 100:
 		lines.append(enemy.get("spare_ready", "{enemy} no longer wants to fight."))
 	_say(lines, _enemy_turn)
 
 
-# -------------------------------------------------------------------- SPECIAL
+# ---------------------------------------------------------------------- SKILL
 
-func _do_special(key: String) -> void:
-	var def: Dictionary = SPECIALS[key]
+func _do_skill(key: String) -> void:
+	var def: Dictionary = SKILLS[key]
 	GameState.add_focus(-int(def["cost"]))
 	var pw := GameState.special_power()
 	var lines: Array = []
@@ -568,13 +702,7 @@ func _do_special(key: String) -> void:
 			lines.append("Time thickens like honey around you.")
 		"energy_shield":
 			next_turn_fx["shield"] = 3
-			lines.append("A lattice of light wraps your soul.")
-		"reflection":
-			next_turn_fx["reflect"] = 2
-			lines.append("Your soul becomes a mirror.")
-		"illusions":
-			next_turn_fx["illusions"] = 0.4
-			lines.append("Three of you flicker into being. Which is real?")
+			lines.append("A lattice of light wraps your spark.")
 		"spirit_summon":
 			for cid in GameState.party():
 				var c: Dictionary = DB.companions.get(cid, {})
@@ -584,12 +712,12 @@ func _do_special(key: String) -> void:
 					"heal":
 						GameState.heal(int(GameState.max_hp() * 0.3 * pw))
 						AudioManager.play_sfx("heal")
-					"slow":
-						next_turn_fx["time_scale"] = 0.6
-						next_turn_fx["short"] = 0.6
+					"short":
+						next_turn_fx["short"] = 0.55
 					"damage":
 						var d := int(GameState.attack() * 1.2 * pw)
 						e_hp = max(1, e_hp - d)
+						hurt_flash = 1.0
 						_popup(str(d), enemy_base + Vector2(0, -40), UITheme.ACCENT)
 					"mercy":
 						mercy = clampi(mercy + 25, 0, 100)
@@ -605,10 +733,10 @@ func _do_item(item_id: String) -> void:
 	if it.has("heal"):
 		var h := GameState.heal(int(it["heal"]))
 		AudioManager.play_sfx("heal")
-		lines.append("Recovered %d HP." % h)
+		lines.append("Recovered %d HP." % h if h > 0 else "You were already fine. It was still nice.")
 	if it.has("focus"):
 		GameState.add_focus(int(it["focus"]))
-		lines.append("Focus +%d." % int(it["focus"]))
+		lines.append("FOCUS +%d." % int(it["focus"]))
 	_refresh_stats()
 	_say(lines, _enemy_turn)
 
@@ -619,7 +747,7 @@ func _do_spare() -> void:
 	if mercy < 100:
 		_say([enemy.get("not_ready", "{enemy} isn't ready to stop. Maybe if you understood it better...")], _enemy_turn)
 		return
-	state = S.END
+	state = S.TEXT
 	AudioManager.play_sfx("spare")
 	GameState.add_stat("spared")
 	if is_boss:
@@ -633,9 +761,9 @@ func _do_spare() -> void:
 		GameState.apply_effects(enemy["on_spare"])
 	for cid in GameState.party():
 		GameState.change_loyalty(cid, 3)
+	_sparkle_enemy(Color("fff4c8"), 24)
 	var tw := create_tween()
-	tw.tween_property(enemy_sprite, "modulate", Color(1, 1, 1, 0.35), 0.6)
-	state = S.TEXT
+	tw.tween_property(enemy_sprite, "modulate", Color(1, 1, 1, 0.0), 1.2)
 	_say([enemy.get("spare_text", "You spared {enemy}."), "You gained %d XP and %d shards." % [xp, shards]], func(): _end("spared"))
 
 
@@ -660,11 +788,31 @@ func _kill() -> void:
 		GameState.apply_effects(enemy["on_kill"])
 	for cid in GameState.party():
 		GameState.change_loyalty(cid, -6)  # companions notice
-	AudioManager.play_sfx("boom")
-	var tw := create_tween().set_parallel(true)
-	tw.tween_property(enemy_sprite, "modulate", Color(1, 1, 1, 0), 1.0)
-	tw.tween_property(enemy_sprite, "scale", enemy_sprite.scale * Vector2(1.6, 0.2), 1.0)
+	AudioManager.stop_music(0.4)
+	AudioManager.play_sfx("dissolve")
+	_dissolve_enemy()
 	_say([enemy.get("kill_text", "{enemy} came apart like dust in the wind."), "You gained %d XP and %d shards." % [xp, shards]], func(): _end("killed"))
+
+
+func _dissolve_enemy() -> void:
+	## The enemy comes apart into its own pixels, which drift up and fade:
+	## a memory nobody holds anymore.
+	var img: Image = enemy_sprite.texture.get_image()
+	var top_left: Vector2 = enemy_sprite.position - Vector2(img.get_width(), img.get_height()) * enemy_scale / 2.0
+	for y in range(0, img.get_height(), 2):
+		for x in range(0, img.get_width(), 2):
+			var c := img.get_pixel(x, y)
+			if c.a < 0.5:
+				continue
+			motes.append({"pos": top_left + Vector2(x, y) * enemy_scale, "vel": Vector2(randf_range(-10, 10), randf_range(-30, -5)),
+				"color": c, "life": 0.6 + float(img.get_height() - y) / img.get_height() * 1.2 + randf() * 0.3, "size": enemy_scale * 2.0})
+	enemy_sprite.hide()
+
+
+func _sparkle_enemy(c: Color, count: int = 10) -> void:
+	for i in count:
+		motes.append({"pos": enemy_base + Vector2(randf_range(-40, 40), randf_range(-30, 30)), "vel": Vector2(randf_range(-15, 15), randf_range(-50, -20)),
+			"color": c, "life": randf_range(0.5, 1.0), "size": 2.0})
 
 
 # ----------------------------------------------------------------- ENEMY TURN
@@ -692,25 +840,27 @@ func _enemy_turn() -> void:
 	var size := Vector2(140, 100)
 	for k in pick:
 		var p = PatternLibrary.make(k)
-		p.box_size = Vector2(180, 112)
 		patterns.append(p)
 	for p in patterns:
 		p.start(arena, diff)
 		size = size.max(p.box_size)
 	size = size.min(Vector2(240, 128))
-	arena.set_box(Rect2(Vector2(320, 212) - size / 2.0, size))
+	arena.set_box(Rect2((Vector2(320, 214) - size / 2.0).round(), size))
 	arena.begin(GameState.soul_speed())
 	arena.time_scale = float(next_turn_fx.get("time_scale", 1.0))
 	arena.shield_hits = int(next_turn_fx.get("shield", 0))
-	arena.reflect_hits = int(next_turn_fx.get("reflect", 0))
-	arena.illusion_chance = float(next_turn_fx.get("illusions", 0.0))
-	if arena.illusion_chance > 0.0:
-		arena.decoys = [arena.soul + Vector2(-40, 10), arena.soul + Vector2(40, -10)]
 	turn_time = float(enemy.get("turn_time", 7.5 if is_boss else 5.5)) * float(next_turn_fx.get("short", 1.0))
 	next_turn_fx = {}
 	var taunts: Array = _current_phase().get("taunts", enemy.get("taunts", []))
 	if taunts.size() > 0:
 		_bubble(str(taunts[randi() % taunts.size()]))
+	tip_label.text = ""
+	if not _tip_seen("move"):
+		tip_label.text = "Arrow keys / WASD: move your spark. Don't get touched."
+		_mark_tip("move")
+	elif pick.has("gravity") and not _tip_seen("gravity"):
+		tip_label.text = "Your spark is heavy now. UP or Z to jump."
+		_mark_tip("gravity")
 	_refresh_stats()
 
 
@@ -719,8 +869,10 @@ func _update_enemy_turn(delta: float) -> void:
 	var scaled: float = delta * arena.time_scale
 	for p in patterns:
 		p.update(scaled)
-	if turn_t > 1.8:
+	if turn_t > 2.2:
 		bubble.hide()
+	if turn_t > 3.0:
+		tip_label.text = ""
 	if turn_t >= turn_time:
 		_end_enemy_turn()
 
@@ -728,17 +880,23 @@ func _update_enemy_turn(delta: float) -> void:
 func _end_enemy_turn() -> void:
 	arena.end_turn()
 	arena.set_box(MENU_BOX)
+	bubble.hide()
+	tip_label.text = ""
 	turn += 1
 	var lines: Array = []
 	if defending and GameState.talents_owned.has("guardian_counter"):
 		var c := int(GameState.attack() * 0.6)
 		e_hp = max(1, e_hp - c)
+		hurt_flash = 1.0
 		_popup(str(c), enemy_base + Vector2(0, -40), UITheme.GOOD)
 		lines.append("You counter through the opening! %d damage." % c)
 	defending = false
 	if hits_taken == 0:
 		GameState.add_focus(8)
-	mercy = clampi(mercy + int(enemy.get("mercy_per_turn", 0)), 0, 100)
+		if not _tip_seen("clean"):
+			lines.append("(Untouched! Clean turns and close grazes build FOCUS for your SKILLs.)")
+			_mark_tip("clean")
+	mercy = clampi(mercy + int(_current_phase().get("mercy_per_turn", enemy.get("mercy_per_turn", 0))), 0, 100)
 	if is_boss:
 		lines.append_array(_check_phase())
 	if lines.is_empty():
@@ -765,24 +923,21 @@ func _check_phase() -> Array:
 			var cl: Dictionary = ph.get("companion_lines", {})
 			if cl.has(cid):
 				lines.append(cl[cid])
-		AudioManager.set_intensity(1.0 + phase * 0.06)
-		screen_shake = 6.0
+		screen_shake = 5.0
+		AudioManager.play_sfx("page")
 	return lines
 
 
 func _on_soul_hit(mult: float) -> void:
-	if mult < 0.0:
-		var d := int(GameState.attack() * 0.8 * GameState.special_power())
-		e_hp = max(1, e_hp - d)
-		shake = 6.0
-		_popup("REFLECT " + str(d), enemy_base + Vector2(0, -40), UITheme.GOLD)
-		AudioManager.play_sfx("crit")
+	if state != S.ENEMY:
 		return
 	hits_taken += 1
 	var dmg := int(round(e_atk * mult * (0.5 if defending else 1.0))) - GameState.defense() / 2
+	if SaveManager.setting("assist", false):
+		dmg = int(dmg * 0.5)
 	dmg = max(1, dmg)
 	GameState.hp = max(0, GameState.hp - dmg)
-	screen_shake = 5.0
+	screen_shake = 4.0
 	AudioManager.play_sfx("hurt")
 	_refresh_stats()
 	if GameState.hp <= 0:
@@ -799,6 +954,8 @@ func _on_graze() -> void:
 
 
 func _lose() -> void:
+	if state == S.END:
+		return
 	state = S.END
 	arena.end_turn()
 	GameState.add_stat("deaths")
@@ -809,6 +966,9 @@ func _lose() -> void:
 
 
 func _end(outcome: String) -> void:
+	if ended:
+		return  # a battle can only end once
+	ended = true
 	state = S.END
 	bubble.hide()
 	var result := {"outcome": outcome, "enemy": enemy_id, "context": context, "boss": is_boss}
@@ -820,13 +980,27 @@ func _end(outcome: String) -> void:
 
 # --------------------------------------------------------------------- helpers
 
+func _tip_seen(id: String) -> bool:
+	return SaveManager.profile.get("tips", {}).get(id, false)
+
+
+func _mark_tip(id: String) -> void:
+	if not SaveManager.profile.has("tips"):
+		SaveManager.profile["tips"] = {}
+	SaveManager.profile["tips"][id] = true
+	SaveManager.save_profile()
+
+
 func _bubble(text: String) -> void:
-	bubble_label.text = GameState.format_text(text)
+	bubble_label.text = _fmt(text)
+	bubble.reset_size()
 	bubble.show()
 
 
 func _popup(text: String, at: Vector2, color: Color) -> void:
-	var l := UITheme.label(text, 18, color)
-	l.position = at - Vector2(30, 0)
+	var l := UITheme.label(text, 32, color)
+	l.add_theme_constant_override("outline_size", 4)
+	l.add_theme_color_override("font_outline_color", Color("0b0716"))
+	l.position = (at - Vector2(30, 0)).round()
 	ui.add_child(l)
 	popups.append({"node": l, "t": 0.0})

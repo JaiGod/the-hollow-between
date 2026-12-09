@@ -1,7 +1,7 @@
 {
 	"start": "start",
 	"portraits": {
-		"Oskar": "villager"
+		"Oskar": "oskar"
 	},
 	"voices": {
 		"Oskar": 0.85
@@ -14,30 +14,77 @@
 					"next": "fear"
 				},
 				{
-					"next": "lore"
+					"if": "quest:lost_gear=done,!flag:oskar_clock",
+					"next": "clock"
+				},
+				{
+					"if": "flag:pip_home,!flag:oskar_pip",
+					"next": "pip"
+				},
+				{
+					"if": "flag:oskar_met",
+					"next": "again"
+				},
+				{
+					"next": "first"
 				}
 			]
 		},
-		"lore": {
+		"first": {
 			"speaker": "Oskar",
 			"text": [
 				"You're new. You've got that look. Like you walked into a room and forgot why.",
-				"North of the forest is the Archive. The Archivist keeps records of everything forgotten.",
-				"Folks say once something's filed... it's erased. Gone from the Hollow, even.",
-				"Me, I keep a list of things I want to remember. Item one: don't go north."
+				"I keep a list of things worth remembering. You'd be amazed how fast things go, here.",
+				"Item one: don't go north. That's where the Archivist keeps everything it collects.",
+				"Item two: don't let it collect you.",
+				"Item three is smudged. I think I wrote it about someone. I can't read who."
 			],
 			"do": {
 				"set": {
-					"heard_archivist": true
+					"heard_archivist": true,
+					"oskar_met": true
+				}
+			}
+		},
+		"again": {
+			"speaker": "Oskar",
+			"text": [
+				"Item one is still: don't go north.",
+				"I'm adding a note. 'The new one keeps asking.'"
+			]
+		},
+		"clock": {
+			"speaker": "Oskar",
+			"text": [
+				"Item four: the Big Clock is ticking again.",
+				"Item five: find out who fixed it.",
+				"...",
+				"Item five: done. Thank you."
+			],
+			"do": {
+				"set": {
+					"oskar_clock": true
+				}
+			}
+		},
+		"pip": {
+			"speaker": "Oskar",
+			"text": [
+				"Item seven: Mira smiled today.",
+				"I had to write that one down. It's been a long time."
+			],
+			"do": {
+				"set": {
+					"oskar_pip": true
 				}
 			}
 		},
 		"fear": {
 			"speaker": "Oskar",
 			"text": [
-				"...Ah. You're the one.",
-				"The Lostlings have been whispering. Said someone's been erasing them.",
-				"I'd ask you not to erase me, but I suppose asking hasn't stopped you."
+				"...Ah. You're the one the Lostlings whisper about.",
+				"Item eleven: be polite to the new one.",
+				"Item twelve: from a distance."
 			]
 		}
 	}

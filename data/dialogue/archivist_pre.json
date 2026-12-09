@@ -25,26 +25,26 @@
 		"first": {
 			"speaker": "The Archivist",
 			"text": [
-				"Ah. A new entry. Come closer — the light is better for reading.",
+				"Ah. A new entry. Come closer. The light is better for reading.",
 				"{player}. Fell from nowhere. Woke in the glade. Spared: {spared}. Erased: {killed}.",
-				"You're wondering how I know. I know everything that's forgotten. And you, {player}, have been forgotten very thoroughly."
+				"You're wondering how I know. I know everything that is forgotten. And you, {player}, have been forgotten very thoroughly."
 			],
 			"do": {
 				"set": {
 					"archivist_met": true
 				}
 			},
-			"next": "companions"
+			"next": "card"
 		},
 		"companions": {
 			"branch": [
 				{
-					"if": "party:echo",
-					"next": "echo_line"
-				},
-				{
 					"if": "party:clockmaker",
 					"next": "clock_line"
+				},
+				{
+					"if": "party:echo",
+					"next": "echo_line"
 				},
 				{
 					"next": "alone_line"
@@ -58,8 +58,8 @@
 		},
 		"clock_line": {
 			"speaker": "Clockmaker",
-			"text": "Old friend. You've been keeping time with dust for far too long.",
-			"next": "final"
+			"text": "Old friend. You missed Tuesday. You've missed a great many Tuesdays.",
+			"next": "clock_reply"
 		},
 		"alone_line": {
 			"speaker": "The Archivist",
@@ -72,7 +72,29 @@
 		},
 		"short": {
 			"speaker": "The Archivist",
-			"text": "Back again. Let us read from where we left off."
+			"text": "Back again. Let us read on from where you fell."
+		},
+		"card": {
+			"if": "flag:saw_card",
+			"speaker": "The Archivist",
+			"text": "You read my filing card. Rude. Accurate, but rude.",
+			"next": "companions"
+		},
+		"clock_reply": {
+			"speaker": "The Archivist",
+			"text": "...Tinker. I filed Tuesdays. They were making me sentimental.",
+			"next": "echo_check"
+		},
+		"echo_check": {
+			"branch": [
+				{
+					"if": "party:echo",
+					"next": "echo_line"
+				},
+				{
+					"next": "final"
+				}
+			]
 		}
 	}
 }

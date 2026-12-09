@@ -1,0 +1,98 @@
+{
+	"portraits": {
+		"Echo": "echo",
+		"Clockmaker": "clockmaker"
+	},
+	"voices": {
+		"Echo": 1.3,
+		"Clockmaker": 0.75
+	},
+	"path_first": {
+		"start": "a",
+		"nodes": {
+			"a": {
+				"speaker": "Echo",
+				"text": [
+					"This is the Whispering Path. If you listen, the trees are saying names."
+				],
+				"next": "b"
+			},
+			"b": {
+				"speaker": "Echo",
+				"emotion": "sad",
+				"text": "...None of them are yours. I checked. Sorry."
+			}
+		}
+	},
+	"path_after_kill": {
+		"start": "a",
+		"nodes": {
+			"a": {
+				"speaker": "Echo",
+				"emotion": "sad",
+				"fx": "quiet",
+				"text": [
+					"{player}... the one you hurt. It's not coming back. Things here don't, once they're gone.",
+					"I'm not mad. I just wanted you to know that I know."
+				]
+			}
+		}
+	},
+	"first_kill": {
+		"start": "a",
+		"nodes": {
+			"a": {
+				"speaker": "Echo",
+				"emotion": "sad",
+				"fx": "quiet",
+				"text": [
+					"Oh.",
+					"...It's gone. Okay.",
+					"Okay."
+				],
+				"do": {
+					"set": {
+						"scene.path_after_kill": true
+					}
+				}
+			}
+		}
+	},
+	"village_first": {
+		"start": "a",
+		"nodes": {
+			"a": {
+				"speaker": "",
+				"text": "Lanternrest. Warm windows, a stopped clock, and the smell of bread nobody remembers baking.",
+				"next": "b"
+			},
+			"b": {
+				"if": "party:echo",
+				"speaker": "Echo",
+				"emotion": "happy",
+				"text": "People! Real ones! Okay. Be cool. Be normal. How do you be normal?"
+			}
+		}
+	},
+	"archive_first": {
+		"start": "a",
+		"nodes": {
+			"a": {
+				"speaker": "",
+				"text": "Shelves taller than trees. Every book is somebody's ending.",
+				"next": "b"
+			},
+			"b": {
+				"if": "party:echo",
+				"speaker": "Echo",
+				"text": "It's so quiet. Like the whole place is holding its breath.",
+				"next": "c"
+			},
+			"c": {
+				"if": "party:clockmaker",
+				"speaker": "Clockmaker",
+				"text": "I used to visit here, you know. Before. It and I had a standing appointment. Every Tuesday, forever."
+			}
+		}
+	}
+}

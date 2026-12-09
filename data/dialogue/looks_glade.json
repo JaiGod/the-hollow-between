@@ -1,0 +1,87 @@
+{
+	"portraits": {
+		"Echo": "echo",
+		"Clockmaker": "clockmaker"
+	},
+	"voices": {
+		"Echo": 1.3,
+		"Clockmaker": 0.75
+	},
+	"landing": {
+		"start": "s",
+		"nodes": {
+			"s": {
+				"branch": [
+					{
+						"if": "flag:looked_landing",
+						"next": "again"
+					},
+					{
+						"next": "a"
+					}
+				]
+			},
+			"a": {
+				"speaker": "",
+				"text": [
+					"The grass is pressed flat in the shape of someone.",
+					"It's your shape."
+				],
+				"do": {
+					"set": {
+						"looked_landing": true
+					}
+				},
+				"next": "e"
+			},
+			"e": {
+				"if": "party:echo",
+				"speaker": "Echo",
+				"text": "You landed really hard. I heard it from across the glade. It sounded like someone dropping a very important book."
+			},
+			"again": {
+				"speaker": "",
+				"text": "Still your shape. The grass doesn't seem to mind."
+			}
+		}
+	},
+	"lantern": {
+		"start": "s",
+		"nodes": {
+			"s": {
+				"branch": [
+					{
+						"if": "stat:killed>=3",
+						"next": "dim"
+					},
+					{
+						"next": "a"
+					}
+				]
+			},
+			"a": {
+				"speaker": "",
+				"text": "A lantern burns without fuel. It feels like someone, somewhere, is remembering you."
+			},
+			"dim": {
+				"speaker": "",
+				"text": "The lantern burns. It's having trouble remembering you."
+			}
+		}
+	},
+	"pond": {
+		"start": "a",
+		"nodes": {
+			"a": {
+				"speaker": "",
+				"text": "Your reflection is a little late copying you.",
+				"next": "e"
+			},
+			"e": {
+				"if": "party:echo",
+				"speaker": "Echo",
+				"text": "Mine doesn't show up at all. I try not to take it personally."
+			}
+		}
+	}
+}

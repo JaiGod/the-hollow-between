@@ -5,7 +5,7 @@
 - **Resolution:** fixed 640×360 canvas with `canvas_items` stretch and `keep` aspect; scales cleanly to any screen with letterboxing. Pixel snapping + nearest filtering keep art crisp.
 - **Bullets are plain objects**, drawn in one `_draw()` per frame — no node per projectile. 100+ bullets cost almost nothing.
 - **Maps bake to a single texture** on load, so the overworld is one draw call for the ground.
-- **Audio is generated once** and cached; total memory for all music is a few MB.
+- **Music streams** from Ogg Vorbis (about 15 MB for all nine tracks); UI blips are generated once and cached.
 - **No physics engine** — overworld collision is tile lookups.
 
 ## Touch controls

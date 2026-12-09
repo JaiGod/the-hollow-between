@@ -19,7 +19,7 @@ func _ready() -> void:
 	v.size = Vector2(520, 0)
 	v.add_theme_constant_override("separation", 8)
 	add_child(v)
-	var ch := UITheme.label("CHAPTER ONE — THE MEMORY FOREST", 13, UITheme.DIM)
+	var ch := UITheme.label("CHAPTER ONE - THE MEMORY FOREST", 13, UITheme.DIM)
 	ch.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(ch)
 	var title := UITheme.label(e.get("title", ending_id).to_upper(), 26, color)
@@ -31,7 +31,7 @@ func _ready() -> void:
 	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(body)
 	var gs = GameState
-	var recap := UITheme.label("Spared %d · Defeated %d · Companions %d · Quests %d · Secrets %d · LV %d" % [
+	var recap := UITheme.label("Spared %d - Defeated %d - Companions %d - Quests %d - Secrets %d - LV %d" % [
 		gs.stat("spared"), gs.stat("killed"), gs.party().size(), gs.stat("helped"), gs.stat("secrets"), gs.level], 13, UITheme.ACCENT)
 	recap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(recap)

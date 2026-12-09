@@ -12,7 +12,7 @@ dest_files=["res://.godot/imported/forest.ogg-4b098f2e91503f3972552086f021b8dc.o
 
 [params]
 
-loop=false
+loop=true
 loop_offset=0
 bpm=0
 beat_count=0

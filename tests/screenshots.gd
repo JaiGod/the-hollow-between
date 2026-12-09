@@ -24,6 +24,12 @@ func shot(name: String) -> void:
 	print("saved ", name)
 
 
+func close_dialogue() -> void:
+	while main.dialogue.active:
+		main.dialogue._finish()
+		await get_tree().process_frame
+
+
 func type_out() -> void:
 	await wait(2.5)
 
@@ -56,16 +62,20 @@ func _run() -> void:
 	await wait(2.5)
 	await shot("05_forest")
 
+	await close_dialogue()
 	await main.enter_map("lanternrest", "from_forest")
-	main.overworld.player.position = main.overworld.tile_to_world(14, 7)
+	main.overworld.player.position = main.overworld.tile_to_world(17, 10)
 	await wait(2.5)
 	await shot("06_village")
 
+	await close_dialogue()
 	await main.enter_map("archivist_grove", "from_forest")
 	main.overworld.player.position = main.overworld.tile_to_world(12, 8)
 	await wait(2.5)
 	await shot("07_grove")
 
+	await wait(1.0)
+	await close_dialogue()
 	Events.battle_requested.emit("lostling", {})
 	await wait(2.8)
 	await shot("08_battle_menu")
@@ -75,7 +85,7 @@ func _run() -> void:
 		await wait(0.05)
 	b._choose(1)
 	await wait(0.3)
-	await shot("09_battle_talk")
+	await shot("09_battle_act")
 	b._to_menu()
 	b._start_fight()
 	b.fight["x"] = 0.38

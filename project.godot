@@ -7,7 +7,7 @@ config_version=5
 
 config/name="The Hollow Between"
 config/description="A story-rich pixel RPG about a world built from lost memories."
-config/version="0.1.0"
+config/version="0.2.0"
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
 config/icon="res://icon.svg"
@@ -36,7 +36,10 @@ window/handheld/orientation=0
 
 [gui]
 
+theme/custom_font="res://assets/fonts/monogram.ttf"
 theme/default_font_antialiasing=0
+theme/default_font_hinting=0
+theme/default_font_subpixel_positioning=0
 theme/default_font_size=16
 
 [input_devices]

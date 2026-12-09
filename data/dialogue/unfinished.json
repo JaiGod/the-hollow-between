@@ -151,7 +151,7 @@
 			"speaker": "The Unfinished",
 			"text": [
 				"That's the budget. Thank you for asking. Most people just walk past.",
-				"A secret, for the secret-finder: when this chapter ends, begin again — and use the name I almost gave."
+				"A secret, for the secret-finder: when this chapter ends, begin again - and use the name I almost gave."
 			],
 			"do": {
 				"secret": "unfinished",
@@ -161,8 +161,8 @@
 			}
 		},
 		"after": {
-			"speaker": "The Unfinished",
-			"text": "The Unfinished waves. Part of its hand isn't drawn yet."
+			"speaker": "",
+			"text": "The Unfinished waves at you. Part of its hand isn't drawn yet, so it's more of a gesture."
 		}
 	}
 }

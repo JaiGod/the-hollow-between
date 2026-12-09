@@ -1,24 +1,38 @@
 {
 	"start": "a",
+	"portraits": {
+		"???": "echo"
+	},
+	"voices": {
+		"???": 1.3
+	},
 	"nodes": {
 		"a": {
 			"speaker": "",
 			"text": [
 				"You remember falling.",
-				"Not from anywhere. Just... falling. The way a name falls out of your head mid-sentence.",
-				"When you open your eyes, the sky is the color of a word on the tip of your tongue."
+				"Not from anywhere. The way a name falls out of your head halfway through saying it.",
+				"Then grass. Then a sky the colour of a word on the tip of your tongue."
 			],
 			"next": "b"
 		},
 		"b": {
 			"speaker": "???",
-			"portrait": "echo",
+			"emotion": "surprised",
 			"text": [
-				"Hey! Over here!",
-				"...You can hear me, right? Please say you can hear me."
+				"Oh! Oh, you're... down. You're DOWN. Are you okay?",
+				"Don't get up too fast. Things that fall here are a little see-through at first."
 			],
+			"next": "c"
+		},
+		"c": {
+			"speaker": "???",
+			"text": "...Huh. You're not see-through at all. Come here, by the water. Let me look at you.",
 			"do": {
-				"toast": "Arrow keys / WASD to move · Z to talk · C for menu"
+				"set": {
+					"intro_done": true
+				},
+				"toast": "Arrows/WASD move - Z talk - X run - C menu"
 			}
 		}
 	}

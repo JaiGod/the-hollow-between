@@ -54,9 +54,6 @@ MAPS["glade_of_waking"] = {
     ],
     "spawns": {"start": [12, 12, "up"], "from_forest": [10, 1, "down"]},
     "exits": [{"rect": [10, 0, 2, 1], "to": "forest_path", "spawn": "from_glade"}],
-    "scenes": [
-        {"id": "glade_first_look", "if": "flag:met_echo,!flag:scene.glade_first_look", "dialogue": "banter/glade_after_echo"},
-    ],
     "entities": [
         {"type": "inspect", "id": "landing", "sprite": "pressed_grass", "solid": False, "x": 12, "y": 11, "dialogue": "looks_glade/landing"},
         {"type": "npc", "id": "echo_glade", "sprite": "echo", "x": 9, "y": 8, "float": True, "dialogue": "echo_glade", "if": "!party:echo,!flag:echo_left"},

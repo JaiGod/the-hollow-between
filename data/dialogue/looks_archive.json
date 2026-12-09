@@ -1,0 +1,95 @@
+{
+	"portraits": {
+		"Echo": "echo",
+		"Clockmaker": "clockmaker"
+	},
+	"voices": {
+		"Echo": 1.3,
+		"Clockmaker": 0.75
+	},
+	"lantern": {
+		"start": "a",
+		"nodes": {
+			"a": {
+				"speaker": "",
+				"text": "A lantern among the books. The pages nearest to it are blank, as if they're waiting for you."
+			}
+		}
+	},
+	"desk": {
+		"start": "a",
+		"nodes": {
+			"a": {
+				"speaker": "",
+				"sfx": "page",
+				"text": [
+					"The Archivist's desk. A filing card sits on top, half-finished.",
+					"FILED: {player}.   REASON: by request.   REQUESTED BY: (the ink has run)."
+				],
+				"do": {
+					"set": {
+						"saw_card": true
+					}
+				},
+				"next": "e"
+			},
+			"e": {
+				"if": "party:echo",
+				"speaker": "Echo",
+				"emotion": "surprised",
+				"text": "{player}... that's you. Why would anyone ask for that?"
+			}
+		}
+	},
+	"shelf_said": {
+		"start": "a",
+		"nodes": {
+			"a": {
+				"speaker": "",
+				"text": [
+					"THINGS THAT WERE ALMOST SAID.",
+					"The whole aisle. Most of the books are very thin."
+				]
+			}
+		}
+	},
+	"shelf_umbrellas": {
+		"start": "a",
+		"nodes": {
+			"a": {
+				"speaker": "",
+				"text": "LOST UMBRELLAS, Volume 3 of 4,000. Someone has bookmarked a blue one."
+			}
+		}
+	},
+	"shelf_village": {
+		"start": "s",
+		"nodes": {
+			"s": {
+				"branch": [
+					{
+						"if": "flag:pip_home",
+						"next": "pip"
+					},
+					{
+						"next": "a"
+					}
+				]
+			},
+			"a": {
+				"speaker": "",
+				"text": [
+					"LANTERNREST.",
+					"Most of these drawers are empty. Things filed from Lanternrest have a habit of walking home."
+				]
+			},
+			"pip": {
+				"speaker": "",
+				"text": [
+					"LANTERNREST.",
+					"One drawer is labelled PIP. It's empty. Someone has scratched the label out with a happy, careless hand."
+				]
+			}
+		}
+	}
+}
