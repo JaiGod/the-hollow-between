@@ -4,14 +4,15 @@
 		"Echo": "echo"
 	},
 	"voices": {
-		"Echo": 1.35
+		"Echo": 1.3
 	},
 	"nodes": {
 		"a": {
 			"speaker": "Echo",
+			"emotion": "sad",
 			"text": [
-				"Hi. I, um, followed you. A little. From a distance.",
-				"I know you said alone. But it's really, really quiet out here."
+				"Hi. I, um. Followed you. A little. From a distance.",
+				"I know you said alone. But it's really, really quiet out here, and you're the only loud thing I've met in years."
 			],
 			"choices": [
 				{
@@ -51,11 +52,13 @@
 		},
 		"yes": {
 			"speaker": "Echo",
+			"emotion": "happy",
 			"text": "I won't make you regret it. Probably!",
 			"event": "refresh"
 		},
 		"no": {
 			"speaker": "Echo",
+			"emotion": "sad",
 			"text": [
 				"Okay. I'll stop following.",
 				"Goodbye, {player}. I hope somebody remembers you."

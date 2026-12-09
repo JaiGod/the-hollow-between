@@ -3,12 +3,12 @@
 		"title": "True Hope",
 		"color": "#ffe08a",
 		"text": "The Hollow is healed. Every forgotten thing is remembered by someone.",
-		"chapter_text": "You hurt no one. You kept your promises. The forest is a little brighter where you walked, {player}, and the Archivist has started a new book — one where nothing gets erased."
+		"chapter_text": "You hurt no one. You kept your promises. The forest is a little brighter where you walked, {player}, and the Archivist has started a new book - one where nothing gets erased."
 	},
 	"balance": {
 		"title": "Balance",
 		"color": "#9fe0c0",
-		"text": "The Hollow survives, but it is changed — and so are you.",
+		"text": "The Hollow survives, but it is changed - and so are you.",
 		"chapter_text": "You did some good and some harm, like most people who are trying. The forest will remember both. The road to the Silent City is open."
 	},
 	"isolation": {

@@ -21,7 +21,6 @@ var orbit_shrink: float = 0.0
 var homing: float = 0.0
 var harmless_until: float = 0.0
 var dead: bool = false
-var reflected: bool = false
 
 
 func update(dt: float, soul: Vector2) -> void:
@@ -44,4 +43,4 @@ func update(dt: float, soul: Vector2) -> void:
 
 
 func is_harmful() -> bool:
-	return age >= harmless_until and not reflected
+	return age >= harmless_until

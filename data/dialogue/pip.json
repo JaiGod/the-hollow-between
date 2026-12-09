@@ -1,10 +1,12 @@
 {
 	"start": "start",
 	"portraits": {
-		"Pip": "pip"
+		"Pip": "pip",
+		"Echo": "echo"
 	},
 	"voices": {
-		"Pip": 1.6
+		"Pip": 1.6,
+		"Echo": 1.3
 	},
 	"nodes": {
 		"start": {
@@ -18,19 +20,41 @@
 					"next": "waiting"
 				},
 				{
+					"if": "stat:killed>=2",
+					"next": "scared"
+				},
+				{
 					"next": "meet"
 				}
 			]
 		},
 		"meet": {
 			"speaker": "Pip",
+			"emotion": "sad",
 			"text": [
 				"(sniff)... Are you a grown-up? You look like a grown-up.",
-				"I can't find my way home. Home has a lantern on it. And my sister. I think I had a sister."
+				"I'm Pip. I'm not lost. I'm just waiting. Really hard.",
+				"Home has a lantern by the door. Orange. Like a sunset that decided to stay.",
+				"And a sister. I think I had a sister."
 			],
+			"next": "ask"
+		},
+		"scared": {
+			"speaker": "Pip",
+			"emotion": "sad",
+			"text": [
+				"You've got blue dust on your hands. Lostling dust.",
+				"...Are you going to make me dust too?",
+				"I'm Pip. If you're not going to, I'm looking for my home. It has an orange lantern."
+			],
+			"next": "ask"
+		},
+		"ask": {
+			"speaker": "Pip",
+			"text": "Can you help me find it?",
 			"choices": [
 				{
-					"text": "I'll help you find her.",
+					"text": "I'll find her.",
 					"do": {
 						"quest_start": "pip_home",
 						"record": {
@@ -58,21 +82,35 @@
 		},
 		"help": {
 			"speaker": "Pip",
-			"text": "Really? Her light was orange. Like a sunset that stayed."
+			"emotion": "happy",
+			"text": [
+				"You promise? Okay.",
+				"I'll stay right here. I'm good at being right here."
+			],
+			"next": "echo_help"
+		},
+		"echo_help": {
+			"if": "party:echo",
+			"speaker": "Echo",
+			"text": "We'll find her, Pip. I promise too. That's two promises. That's a lot."
 		},
 		"ignore": {
 			"speaker": "Pip",
-			"text": "...Okay. I'll just wait here. I'm good at waiting."
+			"emotion": "sad",
+			"text": "Okay. I'll keep waiting. I'm the best at it."
 		},
 		"waiting": {
 			"speaker": "Pip",
-			"text": "Did you find her? Orange light. Like a sunset that stayed."
+			"text": "Did you find her? Orange light. She hums when she lights it. I think."
 		},
 		"charm": {
 			"speaker": "Pip",
+			"emotion": "happy",
+			"fx": "quiet",
 			"text": [
-				"That's... that's HER light! I remember! Mira! My sister is Mira!",
-				"I can see the way now. Thank you, {player}. I won't forget you. I promise I won't."
+				"That's... that's HER light. That's her. MIRA! My sister's name is Mira!",
+				"I can see the way now. It was right there the whole time. I just couldn't see it.",
+				"Thank you, {player}. I won't forget you. I'm going to try really, really hard."
 			],
 			"do": {
 				"take": {

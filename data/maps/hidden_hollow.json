@@ -1,20 +1,21 @@
 {
 	"name": "Between the Between",
 	"region": "???",
-	"music": "title",
+	"music": "hollow",
+	"ambience": "",
 	"outdoor": false,
 	"tint": "#c8c0ff",
 	"weather": "stars",
 	"tiles": [
 		"xxxxxxxxxxxxxxxxxx",
 		"x****************x",
-		"x****************x",
-		"x****************x",
-		"x****************x",
-		"x****************x",
-		"x****************x",
-		"x****************x",
-		"x****************x",
+		"x******....******x",
+		"x****........***.x",
+		"x***....\"\".....**x",
+		"x***...\"\"\"....***x",
+		"x****........****x",
+		"x*****......*****x",
+		"x*******..*******x",
 		"*****************x",
 		"x****************x",
 		"xxxxxxxxxxxxxxxxxx"
@@ -49,12 +50,30 @@
 			"dialogue": "unfinished"
 		},
 		{
+			"type": "inspect",
+			"id": "sketch_tree",
+			"sprite": "sketch_tree",
+			"solid": true,
+			"x": 6,
+			"y": 5,
+			"dialogue": "looks_hollow/tree"
+		},
+		{
+			"type": "inspect",
+			"id": "dev_note",
+			"sprite": "note",
+			"solid": false,
+			"x": 9,
+			"y": 7,
+			"dialogue": "looks_hollow/note"
+		},
+		{
 			"type": "item",
 			"id": "hollow_shard",
 			"sprite": "shard",
-			"x": 14,
-			"y": 8,
-			"text": "A shard of someone's memory. It hums your name.",
+			"x": 16,
+			"y": 3,
+			"text": "A shard of someone's memory, alone on its own little island. It hums your name.",
 			"do": {
 				"secret": "hollow",
 				"achievement": "secret_hollow",

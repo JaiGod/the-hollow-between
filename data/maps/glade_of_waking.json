@@ -2,6 +2,7 @@
 	"name": "Glade of Waking",
 	"region": "Memory Forest",
 	"music": "forest",
+	"ambience": "forest_day",
 	"outdoor": true,
 	"tint": "#e8f0ff",
 	"weather": "motes",
@@ -9,26 +10,26 @@
 		"##########,,##############",
 		"#########.,,.#############",
 		"#######\"\".,,..\"\"##########",
-		"#####\"\"...,,....\"\"..######",
-		"####\"\"....,,.......\"\".####",
-		"###\"...:::.,,....:...\"\".##",
-		"###....::::.,,......::..##",
-		"##.....:...,,,,.........##",
-		"##........,,..,,........##",
-		"##...~~~..,....,....\"\"..##",
-		"##..~~~~~.,....,........##",
-		"##...~~~...,..,....:....##",
-		"###.........,,.....:::.###",
-		"###..\"\"............::..###",
-		"####..\"\"..........\"\"..####",
-		"#####.......\"\"......######",
-		"########.........#########",
+		"#####\"\"....,,....\"\"..#####",
+		"####\"......,,........\"####",
+		"###\".......,,..........###",
+		"###........,,...........##",
+		"##.........,,.....::....##",
+		"##..~~~.....,,...::::...##",
+		"##.~~~~~.....,....::....##",
+		"##..~~~~..........:.....##",
+		"##...~~...::.:::........##",
+		"##........:.....:.......##",
+		"###.......::...::......###",
+		"###\"\".......:::......\"####",
+		"####\"\".............\"\"#####",
+		"######.............#######",
 		"##########################"
 	],
 	"spawns": {
 		"start": [
 			12,
-			11,
+			12,
 			"up"
 		],
 		"from_forest": [
@@ -51,11 +52,20 @@
 	],
 	"entities": [
 		{
+			"type": "inspect",
+			"id": "landing",
+			"sprite": "pressed_grass",
+			"solid": false,
+			"x": 12,
+			"y": 11,
+			"dialogue": "looks_glade/landing"
+		},
+		{
 			"type": "npc",
 			"id": "echo_glade",
 			"sprite": "echo",
-			"x": 15,
-			"y": 9,
+			"x": 9,
+			"y": 8,
 			"float": true,
 			"dialogue": "echo_glade",
 			"if": "!party:echo,!flag:echo_left"
@@ -63,25 +73,33 @@
 		{
 			"type": "sign",
 			"id": "glade_sign",
-			"x": 8,
+			"x": 9,
 			"y": 3,
 			"dialogue": "sign_glade"
 		},
 		{
 			"type": "save",
 			"id": "glade_lantern",
-			"x": 17,
+			"x": 19,
 			"y": 12,
-			"text": "A lantern burns without fuel. It feels like someone is remembering you."
+			"dialogue": "looks_glade/lantern"
 		},
 		{
 			"type": "item",
 			"id": "glade_berry",
 			"item": "glowberry",
-			"sprite": "shard",
+			"sprite": "berry",
 			"x": 21,
-			"y": 13,
-			"text": "Tucked in the flowers: a Glowberry."
+			"y": 14,
+			"text": "Tucked in the flowers: a Glowberry. It glows a little brighter when you pick it, like it was hoping you would."
+		},
+		{
+			"type": "inspect",
+			"id": "glade_pond",
+			"solid": true,
+			"x": 4,
+			"y": 8,
+			"dialogue": "looks_glade/pond"
 		}
 	]
 }

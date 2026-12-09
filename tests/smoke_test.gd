@@ -5,6 +5,7 @@ extends Node
 ## fails the run if "SCRIPT ERROR" appears.
 
 const MainScene = preload("res://scenes/Main.tscn")
+const SpriteLib = preload("res://scripts/art/SpriteLib.gd")
 
 var main
 var failures: Array = []
@@ -68,8 +69,7 @@ func _run() -> void:
 	check(GameState.loyalty("echo") > 20, "loyalty changed by choices")
 
 	# --- every conversation runs to completion
-	for f in DirAccess.get_files_at("res://data/dialogue"):
-		var id: String = f.get_basename()
+	for id in DB.dialogue_ids():
 		if id.begins_with("archivist_after"):
 			continue  # these end the chapter; tested at the end
 		main.run_dialogue(id)
@@ -112,7 +112,7 @@ func _run() -> void:
 	check(GameState.get_flag("puzzle.forest_stones"), "stone puzzle solves in order")
 
 	# --- every enemy: talk, fight, every pattern, specials, spare/kill
-	GameState.talents_owned = ["chrono_slow", "guardian_skin", "guardian_shield", "mystic_light", "mystic_illusions", "mystic_reflect"]
+	GameState.talents_owned = ["chrono_slow", "guardian_skin", "guardian_shield", "mystic_light", "mystic_kind", "mystic_read"]
 	var enemy_ids: Array = DB.enemies.keys()
 	for i in enemy_ids.size():
 		var eid: String = enemy_ids[i]
@@ -126,9 +126,14 @@ func _run() -> void:
 		while b.state == b.S.TEXT:
 			await press("confirm")
 		check(b.state == b.S.MENU, "%s: menu reached" % eid)
-		# talk
+		# act (index 0 is CHECK, which is free; pick a real ACT)
 		b._choose(1)
-		await press("confirm")
+		b._pick_sub(0)
+		while b.state == b.S.TEXT:
+			await press("confirm")
+		check(b.state == b.S.MENU, "%s: CHECK returns to the menu without costing a turn" % eid)
+		b._choose(1)
+		b._pick_sub(1)
 		while b.state == b.S.TEXT:
 			await press("confirm")
 		# enemy turn runs
@@ -156,7 +161,7 @@ func _run() -> void:
 				break
 		await wait(0.4)
 		# every special
-		for sp in ["mend", "time_slow", "energy_shield", "reflection", "illusions", "spirit_summon"]:
+		for sp in ["mend", "time_slow", "energy_shield", "spirit_summon"]:
 			if b.state == b.S.END:
 				break
 			while b.state == b.S.ENEMY:
@@ -167,7 +172,7 @@ func _run() -> void:
 			if b.state != b.S.MENU:
 				break
 			GameState.focus = 100
-			b._do_special(sp)
+			b._do_skill(sp)
 			while b.state == b.S.TEXT:
 				await press("confirm")
 			check(b.state == b.S.ENEMY, "%s: special '%s' then enemy turn" % [eid, sp])
@@ -220,6 +225,95 @@ func _run() -> void:
 			arena._update_hazards(1.0 / 60.0)
 		check(true, "pattern '%s' runs 4s at difficulty 2.0 (%d bullets live)" % [key, arena.bullets.size()])
 	arena.queue_free()
+
+	# --- regression: a battle can only end once (used to double-free and crash)
+	await wait(3.5)  # let the boss's chapter-end screen finish appearing first
+	await main.enter_map("forest_path", "from_glade")
+	await wait(0.4)
+	Events.battle_requested.emit("lostling", {"entity_id": "regress_double"})
+	await wait(1.4)
+	var ends := [0]
+	main.battle.battle_ended.connect(func(_r): ends[0] += 1)
+	main.battle._end("fled")
+	main.battle._end("fled")
+	await wait(1.5)
+	check(ends[0] == 1 and main.battle == null, "battle_ended fires exactly once")
+
+	# --- regression: autosave on map entry stores the NEW map's position
+	await main.enter_map("lanternrest", "from_forest")
+	await wait(0.3)
+	check(GameState.map_id == "lanternrest" and GameState.position == main.overworld.player.position, "autosave position matches the map just entered")
+	SaveManager.load_slot(SaveManager.AUTOSAVE_SLOT)
+	check(main.overworld.can_stand(main.overworld.player.foot_rect(GameState.position)), "autosaved position is standable")
+	check(SaveManager.latest_slot() == SaveManager.AUTOSAVE_SLOT, "latest_slot finds the newest save")
+
+	# --- regression: touching a lit stone no longer resets the puzzle
+	await main.enter_map("forest_path", "from_glade")
+	await wait(0.3)
+	GameState.flags.erase("puzzle.forest_stones")
+	GameState.set_flag("puzzle.forest_stones.progress", 0)
+	var st := {}
+	for e in main.overworld.entities_root.get_children():
+		if e.get("kind") == "stone":
+			GameState.set_flag("stone_lit." + e.data["id"], false)
+			st[int(e.data["order"])] = e
+	main.overworld.interact(st[1])
+	await drain_dialogue()
+	main.overworld.interact(st[1])
+	await drain_dialogue()
+	check(int(GameState.get_flag("puzzle.forest_stones.progress", 0)) == 1, "re-touching a lit stone keeps progress")
+
+	# --- the Pip route earns the lantern from Mira (it used to appear from nowhere)
+	GameState.flags.erase("has_lantern")
+	GameState.quests.erase("pip_home")
+	GameState.flags.erase("pip_home")
+	GameState.flags.erase("mira_thanked")
+	GameState.start_quest("pip_home")
+	main.run_dialogue("mira")
+	await drain_dialogue()
+	check(GameState.has_item("lantern_charm"), "Mira gives the charm")
+	main.run_dialogue("pip")
+	await drain_dialogue()
+	check(GameState.quest_state("pip_home") == "done" and not GameState.get_flag("has_lantern"), "Pip goes home; no lantern yet")
+	main.run_dialogue("mira")
+	await drain_dialogue()
+	check(GameState.get_flag("has_lantern") and GameState.has_item("pips_lantern"), "Mira gives Pip's lantern, opening the north path")
+
+	# --- every dialogue/sprite a map refers to exists
+	var missing: Array = []
+	for f in DirAccess.get_files_at("res://data/maps"):
+		var m: Dictionary = DB.map(f.get_basename())
+		for e in m.get("entities", []):
+			if e.has("dialogue") and DB.dialogue(e["dialogue"]).is_empty():
+				missing.append(e["dialogue"])
+			if e.has("sprite") and not SpriteLib.has(e["sprite"]):
+				missing.append("sprite " + e["sprite"])
+		for s in m.get("scenes", []):
+			if DB.dialogue(s["dialogue"]).is_empty():
+				missing.append(s["dialogue"])
+		for ex in m.get("exits", []):
+			if ex.get("blocked", "") is String and ex.get("blocked", "") != "" and DB.dialogue(ex["blocked"]).is_empty():
+				missing.append(ex["blocked"])
+	check(missing.is_empty(), "every map reference resolves %s" % str(missing))
+
+	# --- ACT combos: an ACT with "requires"/"after" lands only after its partner
+	Events.battle_requested.emit("ink_shade", {"entity_id": "regress_combo"})
+	await wait(1.4)
+	var cb = main.battle
+	while cb.state == cb.S.TEXT:
+		await press("confirm")
+	cb.mercy = 0
+	cb._do_act("guess")
+	var before_read: int = cb.mercy
+	cb.acts_done.clear()
+	cb.mercy = 0
+	cb._do_act("read")
+	cb.mercy = 0
+	cb._do_act("guess")
+	check(before_read == 0 and cb.mercy >= 50, "Ink Shade: guessing only works after reading it")
+	cb._end("fled")
+	await wait(1.5)
+	await drain_dialogue()
 
 	# --- level up + talents
 	GameState.talents_owned = []

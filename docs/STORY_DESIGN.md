@@ -73,6 +73,29 @@ The full game keeps these six and adds conditions per chapter (companion endings
   }
 }
 ```
-Node keys: `speaker`, `portrait`, `text` (string or list of pages), `next`, `choices`, `branch`, `if`/`else`, `do` (effects), `battle` (start a fight afterward), `event` (`chapter_end`, `refresh`, `heal`, `title`). Placeholders: `{player}`, `{spared}`, `{killed}`.
+Node keys: `speaker`, `portrait`, `emotion` (`happy`, `sad`, `surprised`: uses `<portrait>_<emotion>` if drawn), `fx` (`shake` the box, `quiet` ducks the music under an important line), `sfx` (plays when the node finishes), `text` (string or list of pages), `next`, `choices`, `branch`, `if`/`else`, `do` (effects), `battle`, `event` (`chapter_end`, `refresh`, `heal`, `title`, `clock_fixed`). Placeholders: `{player}`, `{spared}`, `{killed}`. Text may use BBCode (`[wave]`, `[shake]`, `[color]`).
 
-Style: short lines (≤ 2 sentences per page), one joke per scene, let silence land.
+**Grouped files.** Short scenes for one area live together: `looks_village.json` holds `clock`, `rack`, `board`..., referenced as `"looks_village/clock"`. Shared `portraits`/`voices` go at the top of the file.
+
+**Scenes on arrival.** A map's `scenes` list plays the first matching conversation once (`"if": "party:echo,!flag:scene.path_first"`). This is where party banter lives.
+
+**Inspectables.** `{"type": "inspect", "sprite": "...", "solid": true, "dialogue": "looks_x/y"}` on a map. `sprite_if` / `anim_if` swap the art when the world changes (Mira's lantern rack fills up when Pip comes home; the Big Clock starts ticking).
+
+### Voice guide
+| Character | Voice | Never |
+|---|---|---|
+| Echo | Earnest, a little nervous, funny by accident; the sincere line always comes last and short ("So will I.") | Exposition about game mechanics |
+| Pip | Small and brave-pretending; repeats a phrase when scared | Long sentences |
+| Mira | Tired, warm, practical. Grief shown through routine (lighting lanterns) | Saying she's sad |
+| Oskar | Dry. Speaks in numbered list items, which change with what you've done | Jokes that aren't list items |
+| Juniper | Cheerful, forgets faces, remembers recipes and gossip | Remembering you |
+| Clockmaker | Time puns, kind, old friend of the Archivist | Being in a hurry |
+| The Archivist | Formal, bookish, lonely; every threat is a library metaphor | Shouting (except once, at the end) |
+| The Unfinished | Gentle, apologetic, meta | Explaining the twist |
+
+### Rules we write by
+- A line should do two jobs (character + information, or joke + foreshadowing). If it does one, cut it.
+- Tutorials are contextual one-line tips at the moment they matter, never a character explaining buttons.
+- The world reacts to violence quietly: a notice on the board, a lantern that flickers, a child who asks if you'll make him dust too. Nobody lectures.
+- Foreshadow before you reveal: the stump carved "P + M" before you meet Mira; Oskar's smudged item three; the Archivist's filing card before the fight.
+- Two sentences per page, one joke per scene, and let silence land.

@@ -2,6 +2,7 @@
 	"name": "Lanternrest",
 	"region": "Memory Forest",
 	"music": "village",
+	"ambience": "village",
 	"outdoor": true,
 	"tint": "#fff4e8",
 	"weather": "fireflies",
@@ -10,14 +11,14 @@
 		"##rrrrrr####rrrrrrrr####rrrrrr####",
 		"##rrrrrr####rrrrrrrr####rrrrrr####",
 		"##hhhdhh####hhhhdhhh####hhdhhh####",
-		"##..,...\"\"...,,,,,,,...\"\"..,...\"##",
-		"#...,,,,,,,,,ffffffff,,,,,,,.....#",
-		"#.......,,..ffffffffff..,,.......#",
-		",,,,,,,,,...ffffffffff...,.......#",
-		",,.....,....ffffffffff...,...rrrr#",
-		"#.....,.....ffffffffff...,...rrrr#",
-		"#....,.......ffffffff....,...hdhh#",
-		"#...\"\"....,,,,,,,,,,,,,,,,,,,,,..#",
+		"##...,..\"\"......,.........,.....\"#",
+		"#....,,,,,,,,,,,,,,,,,,,,,,......#",
+		"#...........ffffffffff...........#",
+		",,,,,,,,,,,,ffffffffff....,......#",
+		",,..........ffffffffff....,..rrrr#",
+		"#...........ffffffffff....,..rrrr#",
+		"#...........ffffffffff....,..hdhh#",
+		"#...\"\"........,,,,,,,,,,,,,,,,,..#",
 		"#.....::.................\"\".....##",
 		"##....::....~~~~~....\"\"........###",
 		"###........~~~~~~~...........#####",
@@ -43,12 +44,19 @@
 			"spawn": "from_village"
 		}
 	],
+	"scenes": [
+		{
+			"id": "village_first",
+			"if": "!flag:scene.village_first",
+			"dialogue": "banter/village_first"
+		}
+	],
 	"entities": [
 		{
 			"type": "npc",
 			"id": "clockmaker",
 			"sprite": "clockmaker",
-			"x": 16,
+			"x": 17,
 			"y": 4,
 			"dialogue": "clockmaker",
 			"if": "!party:clockmaker",
@@ -58,24 +66,24 @@
 			"type": "npc",
 			"id": "mira",
 			"sprite": "mira",
-			"x": 26,
-			"y": 6,
+			"x": 24,
+			"y": 7,
 			"dialogue": "mira",
 			"face": true
 		},
 		{
 			"type": "npc",
 			"id": "oskar",
-			"sprite": "villager",
-			"x": 6,
-			"y": 5,
+			"sprite": "oskar",
+			"x": 7,
+			"y": 6,
 			"dialogue": "oskar",
 			"face": true
 		},
 		{
 			"type": "npc",
 			"id": "juniper",
-			"sprite": "villager",
+			"sprite": "juniper",
 			"x": 31,
 			"y": 11,
 			"dialogue": "juniper",
@@ -85,14 +93,53 @@
 		{
 			"type": "save",
 			"id": "village_lantern",
-			"x": 16,
-			"y": 8,
-			"text": "The village lantern. Warm light pools around it like spilled honey."
+			"x": 17,
+			"y": 9,
+			"dialogue": "looks_village/lantern"
+		},
+		{
+			"type": "inspect",
+			"id": "big_clock",
+			"sprite": "big_clock",
+			"anim_if": [
+				{
+					"if": "quest:lost_gear=done",
+					"anim": "big_clock_running"
+				}
+			],
+			"solid": true,
+			"x": 14,
+			"y": 7,
+			"dialogue": "looks_village/clock"
+		},
+		{
+			"type": "inspect",
+			"id": "rack",
+			"sprite": "lantern_rack",
+			"sprite_if": [
+				{
+					"if": "flag:pip_home",
+					"sprite": "lantern_rack_full"
+				}
+			],
+			"solid": true,
+			"x": 23,
+			"y": 6,
+			"dialogue": "looks_village/rack"
+		},
+		{
+			"type": "inspect",
+			"id": "board",
+			"sprite": "notice_board",
+			"solid": true,
+			"x": 10,
+			"y": 6,
+			"dialogue": "looks_village/board"
 		},
 		{
 			"type": "sign",
 			"id": "village_sign",
-			"x": 3,
+			"x": 2,
 			"y": 6,
 			"dialogue": "sign_village"
 		}

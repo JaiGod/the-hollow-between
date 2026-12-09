@@ -7,22 +7,24 @@ const SpriteLib = preload("res://scripts/art/SpriteLib.gd")
 
 const SPEED := 112.0
 const RUN_MULT := 1.65
+const STEP_EVERY := 26.0   # px walked per footstep sound
 
 var overworld
 var facing: Vector2 = Vector2.DOWN
 var sprite: Sprite2D
 var anim_t: float = 0.0
+var idle_t: float = 0.0
 var moving: bool = false
 var trail: Array = []  # recent positions, used by following companions
 var step_accum: float = 0.0
+var stat_accum: float = 0.0
 
 
 func _ready() -> void:
 	sprite = Sprite2D.new()
 	sprite.scale = Vector2(2, 2)
-	sprite.offset = Vector2(0, -8)
 	add_child(sprite)
-	_update_sprite()
+	_update_sprite(0.0)
 
 
 func foot_rect(at: Vector2) -> Rect2:
@@ -32,7 +34,7 @@ func foot_rect(at: Vector2) -> Rect2:
 func _physics_process(delta: float) -> void:
 	if overworld == null or overworld.is_busy():
 		moving = false
-		_update_sprite()
+		_update_sprite(delta)
 		return
 	var dir: Vector2 = InputConfig.move_vector()
 	if dir.length() > 1.0:
@@ -43,8 +45,10 @@ func _physics_process(delta: float) -> void:
 			facing = Vector2(signf(dir.x), 0)
 		else:
 			facing = Vector2(0, signf(dir.y))
-		var speed := SPEED * (RUN_MULT if Input.is_action_pressed("cancel") else 1.0)
+		var running := Input.is_action_pressed("cancel")
+		var speed := SPEED * (RUN_MULT if running else 1.0)
 		var motion := dir * speed * delta
+		var before := position
 		# Axis-separated so you slide along walls instead of sticking.
 		var nx := position + Vector2(motion.x, 0)
 		if overworld.can_stand(foot_rect(nx)):
@@ -52,33 +56,41 @@ func _physics_process(delta: float) -> void:
 		var ny := position + Vector2(0, motion.y)
 		if overworld.can_stand(foot_rect(ny)):
 			position = ny
+		var walked := position.distance_to(before)
 		anim_t += delta * (speed / SPEED)
-		step_accum += motion.length()
-		if step_accum > 32.0:
+		step_accum += walked
+		stat_accum += walked
+		if step_accum > STEP_EVERY / (1.3 if running else 1.0):
 			step_accum = 0.0
-			GameState.add_stat("steps")
+			AudioManager.footstep(overworld.tile_at(position + Vector2(0, -4)))
+		if stat_accum > 32.0:
+			stat_accum = 0.0
+			GameState.stats["steps"] = GameState.stat("steps") + 1
 		if trail.is_empty() or trail[0].distance_to(position) > 2.0:
 			trail.push_front(position)
 			if trail.size() > 80:
 				trail.pop_back()
 		overworld.on_player_moved()
-	_update_sprite()
+	else:
+		step_accum = STEP_EVERY * 0.6  # first step after stopping sounds promptly
+	_update_sprite(delta)
 
 
-func _update_sprite() -> void:
+func _dir_name() -> String:
 	if facing == Vector2.UP:
-		sprite.texture = SpriteLib.texture("player_up")
-	elif facing == Vector2.DOWN:
-		sprite.texture = SpriteLib.texture("player_down")
-	else:
-		sprite.texture = SpriteLib.texture("player_side")
-		sprite.flip_h = facing.x < 0
-	if facing.y != 0:
-		sprite.flip_h = false
-	var bob := 0.0
+		return "up"
+	if facing == Vector2.DOWN:
+		return "down"
+	return "side"
+
+
+func _update_sprite(delta: float) -> void:
+	var d := _dir_name()
 	if moving:
-		bob = -1.0 if int(anim_t * 8.0) % 2 == 0 else 0.0
-		sprite.rotation = 0.06 * sin(anim_t * 12.0) if facing.y != 0 else 0.0
+		idle_t = 0.0
+		sprite.texture = SpriteLib.anim_texture("player_%s_walk" % d, anim_t)
 	else:
-		sprite.rotation = 0.0
-	sprite.offset.y = -8 + bob
+		idle_t += delta
+		sprite.texture = SpriteLib.anim_texture("player_%s_idle" % d, idle_t)
+	sprite.flip_h = d == "side" and facing.x < 0
+	sprite.offset.y = -sprite.texture.get_height() / 2.0 + 2.0

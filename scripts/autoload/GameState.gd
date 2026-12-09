@@ -51,7 +51,7 @@ func new_game(name_in: String) -> void:
 	stats = {
 		"spared": 0, "killed": 0, "talked": 0, "helped": 0, "ignored": 0,
 		"betrayed": 0, "bosses_defeated": 0, "bosses_spared": 0, "secrets": 0,
-		"deaths": 0, "battles": 0, "grazes": 0,
+		"deaths": 0, "battles": 0, "grazes": 0, "steps": 0,
 	}
 	quests = {}
 	companions = {}
@@ -410,6 +410,20 @@ func apply_effects(fx: Dictionary) -> void:
 			set_flag("secret." + fx["secret"], true)
 			add_stat("secrets")
 			Events.toast.emit("A hidden memory surfaces...")
+
+
+func current_objective() -> String:
+	## One short line for the HUD: the newest active quest, else the main road.
+	var active: Array = quests.keys().filter(func(q): return quest_state(q) == "active")
+	if active.size() > 0:
+		return quest_step_text(active[active.size() - 1])
+	if get_flag("archivist_spared") or get_flag("archivist_defeated"):
+		return ""
+	if get_flag("has_lantern"):
+		return "The north path is lit now. Go to the Archive."
+	if get_flag("tried_north"):
+		return "Find a light that doesn't flicker."
+	return ""
 
 
 func format_text(text: String) -> String:

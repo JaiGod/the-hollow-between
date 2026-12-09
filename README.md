@@ -29,7 +29,7 @@ Built in **Godot 4.4** (GDScript only). Plays in the browser, on desktop and on 
 | Action | Keyboard | Gamepad / phone |
 |---|---|---|
 | Move / steer your soul | Arrows or WASD | Stick / D-pad · on-screen D-pad |
-| Confirm, talk, jump (gravity zones) | Z or Enter | A · on-screen Z |
+| Confirm, talk, jump (gravity zones) | Z or Enter | A - on-screen Z |
 | Cancel, run (hold) | X or Shift | B · on-screen X |
 | Menu (status, quests, party, talents, items, settings) | C or Esc | Start · ≡ button |
 
@@ -39,29 +39,32 @@ Progress saves at glowing lanterns (3 slots + autosave). Sound and music volume 
 
 | | | |
 |---|---|---|
-| ![Title screen](docs/screenshots/01_title.png) | ![Orbit pattern](docs/screenshots/11_soul_orbit.png) | ![Ending](docs/screenshots/16_ending.png) |
-| **Title** — changes once you've seen an ending | **Soul phase** — find the gap in the closing ring | **Endings** — six, decided by everything you did |
+| ![Lanternrest](docs/screenshots/06_village.png) | ![The Whispering Path](docs/screenshots/05_forest.png) | ![The Archive](docs/screenshots/07_grove.png) |
+| **Lanternrest** — a stopped clock, a lantern rack with one empty hook | **Whispering Path** — Echo comments on the places you go | **The Archive** — every book is somebody's ending |
+| ![ACT menu](docs/screenshots/09_battle_act.png) | ![Orbit pattern](docs/screenshots/11_soul_orbit.png) | ![Ending](docs/screenshots/16_ending.png) |
+| **ACT** — every enemy has its own actions, some only work after others | **Soul phase** — find the gap in the closing ring | **Endings** — six, decided by everything you did |
 
 ## ✨ What's playable now — Chapter 1: The Memory Forest
 
 A complete vertical slice (~30–45 minutes) with every core system working:
 
 - **5 areas** — Glade of Waking, Whispering Path, the village of Lanternrest, the Archive Grove, and a secret area most players will never find
-- **Battle system** — FIGHT (timed hits, crits, 3-hit combos) · TALK (Reason / Joke / Comfort / Intimidate / Question — every enemy reacts differently) · DEFEND · SPECIAL · ITEM · MERCY (spare or flee)
+- **Battle system** — FIGHT (timed hits, crits, 3-hit combos) · ACT (each enemy has its own actions; some only land after another, like asking the Thornmoth about its garden only once it respects you) · SKILL · DEFEND · ITEM · MERCY (spare or flee)
 - **Bullet-hell defense** — steer your soul through 8 attack patterns: falling shards, closing orbit rings, energy beams, explosive mines, sine-wave walls, gravity zones (jump!), teleporting eyes, and the Archivist's pages — inscribed with words from *your own history*
-- **Grazing** — brushing past bullets builds Focus, which powers Specials
+- **Grazing** — brushing past bullets builds Focus, which powers SKILLs
 - **Boss: The Archivist** — 3 phases that advance by damage *or* by turns survived, so pacifists progress too; it reads your kill count back to you
 - **Companions** — Echo (healer) and the Clockmaker (time) with loyalty that rises and falls with your choices, battle summons, and party following
 - **Choices that matter** — every decision is recorded; NPCs, bosses, dialogue and the ending react to it
 - **6 endings** — True Hope, Balance, Isolation, Corruption, a Secret ending, and a Developer Mystery ending that requires knowledge from a previous playthrough
-- **Skill trees** — Guardian, Ranger, Mystic, Chronomancer; mix freely for hybrid builds
+- **Skill trees** — Guardian, Ranger, Listener (makes mercy easier), Chronomancer; mix freely for hybrid builds
 - **Quests, puzzle, shop, save lanterns**, 3 save slots + autosave, cross-save profile ("it remembers you")
-- **Procedural chiptune** music & SFX with character motifs and adaptive boss intensity — no audio files needed
-- **Pixel-art pipeline** — sprites and tiles are data; drop PNGs in to replace them
+- **Music & sound** — public-domain/CC0 tracks by Komiku and HoliznaCC0 matched to each area, CC0 ambience beds (birds, crickets, hearth), Kenney foley with surface-aware footsteps, and a distinct text voice per character (see [CREDITS](CREDITS.md))
+- **Hand-authored pixel art** — every character, enemy and prop drawn as ASCII in `tools/build_sprites.py` on one shared palette, with walk cycles, breathing idles and emotion portraits; tiles look at their neighbours (merged forest canopies, banks and foam on water, soft path edges, shadows)
+- **Environmental storytelling** — benches, notice boards, carved stumps and filing cards that change as the story does, with party members commenting on what you find
 - **Day/night cycle, dynamic lantern lighting, weather** (fireflies, memory motes, ink rain, stars)
 - **Touch controls** on phones/tablets, keyboard and gamepad everywhere
 - **Steam achievements** bridge (GodotSteam), cloud-save-ready architecture
-- **Automated tests** — a headless smoke test plays every map, dialogue, enemy, pattern, special, save/load and the ending on every push
+- **Automated tests** — a headless smoke test (123 checks) plays every map, conversation, enemy, ACT, pattern, skill, save/load and the ending, plus regression tests for every bug fixed in the redesign
 
 ## 🛠 Tech stack
 
@@ -70,7 +73,7 @@ A complete vertical slice (~30–45 minutes) with every core system working:
 | Engine | Godot 4.4, GL Compatibility renderer, 640×360 canvas scaled with pixel snapping |
 | Code | GDScript only, one scene built in code, signal bus, no `class_name` dependencies |
 | Content | JSON in `data/` (enemies, dialogue, quests, talents, items, endings, maps) |
-| Art & audio | Sprites defined as text in `SpriteLib.gd`; ASCII maps baked to textures; chiptune synthesized at runtime |
+| Art & audio | Sprites authored as ASCII in `tools/build_sprites.py` → `data/art/sprites.json`; neighbour-aware tile baker; monogram pixel font (CC0); CC0/public-domain music and foley in `audio/` |
 | CI / hosting | GitHub Actions + `barichello/godot-ci:4.4.1` → smoke test → Web export (threads off) → GitHub Pages |
 
 ## 📁 Project structure
@@ -85,7 +88,7 @@ scripts/
   world/                 Overworld, Player, WorldEntity
   battle/                Battle (turn flow), BattleArena (soul & bullets), Bullet, patterns/
   ui/                    DialogueBox, TitleScreen, PauseMenu, SaveSlotMenu, Settings, TouchControls, EndingScreen
-  art/                   SpriteLib (text → pixel sprites), TileBaker (ASCII maps → textures)
+  art/                   SpriteLib (sprites.json → textures + animations), TileBaker (ASCII maps → textures)
   systems/ save/         EndingResolver, LocalSaveBackend
 data/                    all content as JSON (maps/ and dialogue/ too)
 tools/build_maps.py      map authoring + validation (widths, walkability, reachability)
@@ -138,6 +141,8 @@ Web build: `godot --headless --path . --export-release "Web" build/web/index.htm
 - **Recovery (Nov 2026).** The original repository lived on a GitHub account that was suspended. The project was rebuilt file-by-file from the development transcript, re-validated with Godot 4.4.1 (smoke test 92/92), re-exported for Web and re-published here under **JaiGod** with a landing page and a Pages workflow. The gameplay trailer and GIF from the first release were not recoverable.
 - **Beta tested on the live site ✅ (Nov 5, 2026).** On https://jaigod.github.io/the-hollow-between/play/ the Web build boots past the loading bar to the title screen. Played through naming, the intro, recruiting Echo, walking up the Whispering Path into a Lostling battle, using TALK, and dodging an orbit pattern (HP and Focus update). No game errors in the console; the only 404 is the browser's automatic `/favicon.ico` request. The landing page has no horizontal overflow, and the CI run (smoke test, Web export, deploy) is green.
 
+- **Indie polish redesign (Dec 2026).** Full audit and rebuild of art, audio, writing and battle feel; see [docs/REVIEW.md](docs/REVIEW.md) for every bug found and every decision. Highlights: fixed a crash when a battle ended twice, autosaves that stored the previous map's position, a puzzle stone that reset progress when touched twice, and a quest that opened the north path without giving you a light. Replaced synthesized music with real CC0 tracks, generic TALK options with enemy-specific ACTs, and Echo's tutorial speech with in-battle tips.
+
 ## 🗺 Roadmap
 
 - **Chapter 2 — The Silent City:** The Wanderer joins; The Forgotten King (arena constantly changes)
@@ -148,7 +153,7 @@ Web build: `godot --headless --path . --export-release "Web" build/web/index.htm
 
 ## 📄 License
 
-Code: [MIT](LICENSE). Story, characters and world are original works by Jaineil Rana (JaKing). All art and audio are generated in code.
+Code: [MIT](LICENSE). Story, characters, world and pixel art are original works by Jaineil Rana (JaKing). Music, ambience, foley and the pixel font are public-domain / CC0 works by other people, listed in [CREDITS.md](CREDITS.md).
 
 ---
 

@@ -1,6 +1,6 @@
 # Godot
 .godot/
-*.import
+# .import files hold import settings (pixel font, music loops) — keep them in git
 export_credentials.cfg
 build/
 *.tmp

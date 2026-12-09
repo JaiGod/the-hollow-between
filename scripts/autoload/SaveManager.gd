@@ -19,7 +19,7 @@ func _ready() -> void:
 	backend = LocalBackend.new()
 	profile = backend.read("profile")
 	if profile.is_empty():
-		profile = {"endings_seen": [], "new_games": 0, "settings": {"music": 0.7, "sfx": 0.8, "text_speed": 1.0}}
+		profile = {"endings_seen": [], "new_games": 0, "settings": {"music": 0.7, "sfx": 0.8, "ambience": 0.8, "text_speed": 1.0}}
 
 
 func slot_key(slot: int) -> String:
@@ -59,6 +59,21 @@ func slot_summary(slot: int) -> Dictionary:
 		"place": map_name, "time": "%d:%02d" % [secs / 3600, (secs / 60) % 60],
 		"saved_at": d.get("saved_at", ""),
 	}
+
+
+func latest_slot() -> int:
+	## The most recently written save, autosave included; -1 if none.
+	var best := -1
+	var best_at := ""
+	for s in range(0, SLOT_COUNT + 1):
+		var d: Dictionary = backend.read(slot_key(s))
+		if d.is_empty():
+			continue
+		var at := str(d.get("saved_at", ""))
+		if best == -1 or at > best_at:
+			best = s
+			best_at = at
+	return best
 
 
 func has_any_save() -> bool:

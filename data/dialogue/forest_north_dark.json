@@ -1,0 +1,30 @@
+{
+	"start": "a",
+	"portraits": {
+		"Echo": "echo"
+	},
+	"voices": {
+		"Echo": 1.3
+	},
+	"nodes": {
+		"a": {
+			"speaker": "",
+			"text": [
+				"The path north is pitch black. The trees lean in close, whispering things you can't make out.",
+				"You'll need a light that doesn't flicker."
+			],
+			"do": {
+				"set": {
+					"tried_north": true
+				}
+			},
+			"next": "e"
+		},
+		"e": {
+			"if": "party:echo",
+			"speaker": "Echo",
+			"emotion": "sad",
+			"text": "Don't look at me. I'm the flickering kind."
+		}
+	}
+}

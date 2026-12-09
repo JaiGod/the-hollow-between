@@ -1,0 +1,27 @@
+{
+	"tree": {
+		"start": "a",
+		"nodes": {
+			"a": {
+				"speaker": "",
+				"text": [
+					"A tree, sketched in pencil and never coloured in.",
+					"In the margin: \"TODO: leaves. Make them feel like the first cold week of autumn?\""
+				]
+			}
+		}
+	},
+	"note": {
+		"start": "a",
+		"nodes": {
+			"a": {
+				"speaker": "",
+				"text": [
+					"A note, pinned to nothing.",
+					"\"Chapter 1 ends at the Archive. Chapter 2: the Silent City. Remember to finish this. Remember to finish this. Remember to\"",
+					"The rest of the page is blank."
+				]
+			}
+		}
+	}
+}
